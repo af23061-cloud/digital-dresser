@@ -319,7 +319,7 @@ elif st.session_state.current_tab == "📖 学ぶ":
                     open_article_modal(title)
 
     st.write("---")
-   st.markdown("##### 🏆 理解度チェッククイズ（1日10問・毎日24時更新）")
+    st.markdown("##### 🏆 理解度チェッククイズ（1日10問・毎日24時更新）")
     
     try:
         with open("quizzes.json", "r", encoding="utf-8") as f:

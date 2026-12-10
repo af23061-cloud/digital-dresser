@@ -262,7 +262,7 @@ elif st.session_state.current_tab == "📝 登録する":
     st.markdown("### コスメを登録する")
     st.caption("持っているコスメや購入したコスメ情報を登録しましょう 💖")
     
-   st.write("")
+    st.write("")
     st.markdown("##### 📝 コスメ情報の入力")
     
     in_name = st.text_input("商品名 *", placeholder="例：ジューシーラスティングティント")

@@ -1,11 +1,8 @@
 import streamlit as st
-import cv2
-import numpy as np
-from PIL import Image
 import json
 import random
-import re
-from datetime import date
+import uuid
+from datetime import datetime, timezone, timedelta
 from supabase import create_client, Client
 
 # =========================================================
@@ -32,7 +29,6 @@ st.set_page_config(
     initial_sidebar_state="collapsed"
 )
 
-# スマホ向けCSSの追加（タイルの折り返し＆タッチ操作の最適化）
 st.markdown("""
 <style>
 /* ポップアップ内の横並びブロックをスマホでも強制的に5列グリッドにする */
@@ -72,6 +68,7 @@ div[data-testid="stDialog"] h3 {
 }
 </style>
 """, unsafe_allow_html=True)
+
 # =========================================================
 # 📦 状態管理（Session State）の初期化
 # =========================================================
@@ -80,23 +77,72 @@ if "current_tab" not in st.session_state:
 
 # 初回は「未設定（None）」にする
 if "color_type" not in st.session_state: st.session_state.color_type = None
-if "face_type" not in st.session_state: st.session_state.face_type = None
 if "skin_condition" not in st.session_state: st.session_state.skin_condition = None
-
-# アカウント情報
-if "user_email" not in st.session_state: st.session_state.user_email = ""
-if "user_password" not in st.session_state: st.session_state.user_password = ""
-if "is_logged_in" not in st.session_state: st.session_state.is_logged_in = False
-if "email_sent" not in st.session_state: st.session_state.email_sent = False
-
 if "cosmetic_items" not in st.session_state: st.session_state.cosmetic_items = []
 if "quiz_total_answered" not in st.session_state: st.session_state.quiz_total_answered = 0
 if "quiz_total_correct" not in st.session_state: st.session_state.quiz_total_correct = 0
 if "article_views" not in st.session_state: st.session_state.article_views = 0
 if "streak_days" not in st.session_state: st.session_state.streak_days = 0
 if "last_quiz_completed_date" not in st.session_state: st.session_state.last_quiz_completed_date = None
-if "selected_article" not in st.session_state: st.session_state.selected_article = None
 
+# 日本時間（JST）の今日の日付を取得
+JST = timezone(timedelta(hours=+9), 'JST')
+today_jst_str = datetime.now(JST).strftime("%Y-%m-%d")
+
+# 端末ごとの固有ID（初回アクセス時に自動生成してURLに保持）
+if "uid" not in st.query_params:
+    st.query_params["uid"] = str(uuid.uuid4())[:8]
+device_uid = st.query_params["uid"]
+
+# 日付が変わったらURLのクイズ進行状況をリセット
+if st.query_params.get("q_date") != today_jst_str:
+    st.query_params["q_date"] = today_jst_str
+    st.query_params["q_idx"] = "0"
+    st.query_params["q_score"] = "0"
+
+# =========================================================
+# 💾 メアド不要の自動保存・自動復元関数（Supabase連携）
+# =========================================================
+def load_user_data(uid):
+    if not supabase:
+        return
+    try:
+        res = supabase.table("user_data").select("*").eq("uid", uid).execute()
+        if res.data:
+            data = res.data[0]
+            st.session_state.cosmetic_items = data.get("cosmetic_items") or []
+            st.session_state.streak_days = data.get("streak_days") or 0
+            st.session_state.quiz_total_answered = data.get("quiz_total_answered") or 0
+            st.session_state.quiz_total_correct = data.get("quiz_total_correct") or 0
+            st.session_state.article_views = data.get("article_views") or 0
+            st.session_state.last_quiz_completed_date = data.get("last_quiz_completed_date")
+            st.session_state.color_type = data.get("color_type")
+            st.session_state.skin_condition = data.get("skin_condition")
+    except Exception:
+        pass
+
+def save_user_data(uid):
+    if not supabase:
+        return
+    try:
+        payload = {
+            "uid": uid,
+            "cosmetic_items": st.session_state.cosmetic_items,
+            "streak_days": st.session_state.streak_days,
+            "quiz_total_answered": st.session_state.quiz_total_answered,
+            "quiz_total_correct": st.session_state.quiz_total_correct,
+            "article_views": st.session_state.article_views,
+            "last_quiz_completed_date": st.session_state.last_quiz_completed_date,
+            "color_type": st.session_state.color_type,
+            "skin_condition": st.session_state.skin_condition
+        }
+        supabase.table("user_data").upsert(payload).execute()
+    except Exception:
+        pass
+
+if "data_loaded" not in st.session_state:
+    load_user_data(device_uid)
+    st.session_state.data_loaded = True
 CATEGORIES = ['下地', 'コンシーラー', 'ファンデーション', 'パウダー', 'チーク', 'ハイライト', 'アイブロウ', '眉マスカラ', 'アイシャドウ', 'マスカラ', 'アイライナー', 'リップ', 'ノーズシャドウ', 'その他']
 COLOR_TONES = ["赤系", "ピンク系", "オレンジ系", "コーラル系", "ベージュ系", "ブラウン系", "その他"]
 
@@ -216,34 +262,11 @@ elif st.session_state.current_tab == "📝 登録する":
     st.markdown("### コスメを登録する")
     st.caption("持っているコスメや購入したコスメ情報を登録しましょう 💖")
     
-    with st.container(border=True):
-        st.markdown("📷 **カメラで読み取り（文字・パッケージ検出）**")
-        picture = st.camera_input("コスメのロゴやパッケージを撮影してね")
-        
-        if picture:
-            with st.spinner("画像を解析中..."):
-                bytes_data = picture.getvalue()
-                cv_img = cv2.imdecode(np.frombuffer(bytes_data, np.uint8), cv2.IMREAD_COLOR)
-                
-                # バーコード/QRコード検出試行
-                detector = cv2.QRCodeDetector()
-                val, _, _ = detector.detectAndDecode(cv_img)
-                
-                if val:
-                    st.session_state["def_name"] = f"コード認識商品 ({val[-6:]})"
-                    st.toast(f"✅ コード情報を検出しました！: {val}", icon="🎉")
-                else:
-                    # 画像のエッジ・輝度パターンを解析して簡易特徴テキスト抽出
-                    gray = cv2.cvtColor(cv_img, cv2.COLOR_BGR2GRAY)
-                    mean_val = int(np.mean(gray))
-                    st.session_state["def_name"] = f"撮影コスメ (ID:{mean_val})"
-                    st.toast("📄 画像からコスメの特徴を認識しました！", icon="✨")
-
-    st.write("")
+   st.write("")
     st.markdown("##### 📝 コスメ情報の入力")
     
-    in_name = st.text_input("商品名 *", value=st.session_state.get("def_name", ""), placeholder="例：ジューシーラスティングティント")
-    in_brand = st.text_input("ブランド", value=st.session_state.get("def_brand", ""), placeholder="例：rom&nd")
+    in_name = st.text_input("商品名 *", placeholder="例：ジューシーラスティングティント")
+    in_brand = st.text_input("ブランド", placeholder="例：rom&nd")
     
     col_a, col_b = st.columns(2)
     with col_a:
@@ -257,9 +280,9 @@ elif st.session_state.current_tab == "📝 登録する":
         else:
             new_item = {"name": in_name, "brand": in_brand, "cat": in_cat, "tone": in_tone}
             st.session_state.cosmetic_items.append(new_item)
+            save_user_data(device_uid)
             st.balloons()
             st.success(f"🎉 「{in_name}」を登録しました！")
-
 # =========================================================
 # 📖 学ぶ画面（教科書風記事 ＆ ランダム出題クイズ）
 # =========================================================
@@ -275,6 +298,7 @@ elif st.session_state.current_tab == "📖 学ぶ":
         st.markdown(ARTICLE_CONTENTS.get(title, "該当する解説記事が見つかりません。"))
         if st.button("閉じる・学習完了"):
             st.session_state.article_views += 1
+            save_user_data(device_uid)
             st.toast("閲覧数をカウントしました！")
             st.rerun()
 
@@ -295,7 +319,7 @@ elif st.session_state.current_tab == "📖 学ぶ":
                     open_article_modal(title)
 
     st.write("---")
-    st.markdown("##### 🏆 理解度チェッククイズ（完全ランダム出題）")
+   st.markdown("##### 🏆 理解度チェッククイズ（1日10問・毎日24時更新）")
     
     try:
         with open("quizzes.json", "r", encoding="utf-8") as f:
@@ -305,30 +329,26 @@ elif st.session_state.current_tab == "📖 学ぶ":
         all_quizzes = []
 
     if all_quizzes:
-        selected_day = st.selectbox("挑戦する日程を選んでね", [f"DAY {i}" for i in range(1, 8)])
-        day_num = int(selected_day.split(" ")[1])
+        seed_str = f"{device_uid}_{today_jst_str}"
+        rng = random.Random(seed_str)
+        
+        sample_count = min(10, len(all_quizzes))
+        daily_quizzes = rng.sample(all_quizzes, sample_count)
 
-        # シャッフル＆ランダム抽出設定
-        if "quiz_random_list" not in st.session_state or st.session_state.get("current_day") != day_num:
-            st.session_state.current_day = day_num
-            filtered = [q for q in all_quizzes if q.get("day") == day_num]
-            random.shuffle(filtered)  # 傾向で推測させないよう完全ランダムにシャッフル
-            st.session_state.quiz_random_list = filtered
-            st.session_state.quiz_idx = 0
-            st.session_state.quiz_score = 0
+        idx = int(st.query_params.get("q_idx", "0"))
+        current_score = int(st.query_params.get("q_score", "0"))
+
+        if "user_answer" not in st.session_state:
             st.session_state.user_answer = None
 
-        day_quizzes = st.session_state.quiz_random_list
-        idx = st.session_state.quiz_idx
-
-        if day_quizzes and idx < len(day_quizzes):
-            q = day_quizzes[idx]
-            st.progress((idx + 1) / len(day_quizzes))
-            st.caption(f"【{selected_day}】 第 {idx + 1} 問 / 全 {len(day_quizzes)} 問")
+        if idx < len(daily_quizzes):
+            q = daily_quizzes[idx]
+            st.progress((idx + 1) / len(daily_quizzes))
+            st.caption(f"📅 {today_jst_str} のチャレンジ ｜ 第 {idx + 1} 問 / 全 {len(daily_quizzes)} 問")
             st.subheader(q["question"])
 
             for i, option in enumerate(q["options"]):
-                if st.button(option, key=f"d{day_num}_q{idx}_opt{i}"):
+                if st.button(option, key=f"q_{today_jst_str}_{idx}_opt_{i}"):
                     st.session_state.user_answer = i
 
             if st.session_state.user_answer is not None:
@@ -342,29 +362,27 @@ elif st.session_state.current_tab == "📖 学ぶ":
                 
                 st.info(f"💡 解説: {q['explanation']}\n\n📚 参考：日本化粧品検定協会 公式テキスト / 日本パーソナルカラー協会")
 
-                if st.button("次の問題へ ➡️", key=f"next_{idx}"):
+                if st.button("次の問題へ ➡️", key=f"next_{today_jst_str}_{idx}"):
                     st.session_state.quiz_total_answered += 1
+                    new_score = current_score
                     if is_correct:
                         st.session_state.quiz_total_correct += 1
-                        st.session_state.quiz_score += 1
+                        new_score += 1
 
-                    st.session_state.quiz_idx += 1
+                    st.query_params["q_idx"] = str(idx + 1)
+                    st.query_params["q_score"] = str(new_score)
                     st.session_state.user_answer = None
+                    save_user_data(device_uid)
                     st.rerun()
 
-        elif day_quizzes:
-            today = date.today()
-            if st.session_state.last_quiz_completed_date != today:
+        else:
+            if st.session_state.last_quiz_completed_date != today_jst_str:
                 st.session_state.streak_days += 1
-                st.session_state.last_quiz_completed_date = today
+                st.session_state.last_quiz_completed_date = today_jst_str
+                save_user_data(device_uid)
+                st.balloons()
 
-            st.balloons()
-            st.markdown(f"## 🏆 {selected_day} クリア！\n**{len(day_quizzes)} 問中 {st.session_state.quiz_score} 問 正解！**")
-            st.success(f"✨ 今日のクイズ達成！継続学習が **{st.session_state.streak_days} 日目** になりました！")
-
-            if st.button("🔄 もう一度ランダム出題で挑戦"):
-                st.session_state.quiz_random_list = None
-                st.rerun()
+            st.success(f"🎉 **今日はもう終わりだよ！また明日挑戦してね！**\n\n本日の成績：**{len(daily_quizzes)} 問中 {current_score} 問 正解！**\n\n（毎日24時に新しい10問に更新されます ✨）")
 
 # =========================================================
 # 👤 マイページ画面（会員登録・ログイン ＆ 各種診断）
@@ -373,70 +391,7 @@ elif st.session_state.current_tab == "👤 マイページ":
     st.markdown("### マイページ")
     st.caption("プロフィール ＆ 各種診断 📊")
 
-    # 🔑 アカウント・ログイン設定（Supabase連携版）
-    with st.expander("🔑 アカウント設定（会員登録・ログイン）"):
-        st.caption("メールアドレスの仮登録とパスワード（半角英数字8〜12文字）の設定")
-        
-        # ログイン済み表示
-        if st.session_state.is_logged_in:
-            st.success(f"🟢 ログイン中: {st.session_state.user_email}")
-            if st.button("ログアウト", key="btn_logout"):
-                st.session_state.is_logged_in = False
-                st.session_state.user_email = ""
-                st.session_state.user_password = ""
-                st.session_state.email_sent = False
-                st.rerun()
-        else:
-            # 1段階目：メールアドレス入力（仮登録）
-            input_email = st.text_input("メールアドレス", value=st.session_state.user_email, key="acc_email", placeholder="example@domain.com")
-            
-            if st.button("確認メールを送信する（仮登録）", key="btn_send_email"):
-                # メールアドレス簡易判定
-                if re.match(r"^[\w\.-]+@[\w\.-]+\.\w+$", input_email):
-                    st.session_state.user_email = input_email
-                    st.session_state.email_sent = True
-                    
-                    # Supabase認証機能で確認メール処理
-                    if supabase:
-                        try:
-                            supabase.auth.sign_up({"email": input_email, "password": "TemporaryPassword123"})
-                            st.success(f"📧 {input_email} に確認リンク付きメールを送信しました！メール内のリンクを踏んだあと、下のパスワードを設定してください。")
-                        except Exception:
-                            st.info(f"📧 {input_email} に仮登録案内を送信しました！続いて下のパスワードを設定してください。")
-                    else:
-                        st.success(f"📧 {input_email} に案内を送信しました！仮登録が完了しました。")
-                else:
-                    st.error("正しいメールアドレスの形式（例: xxx@example.com）で入力してください。")
 
-            # 2段階目：確認メール送信後のパスワード設定（8〜12文字半角英数字）
-            if st.session_state.get("email_sent", False) or st.session_state.user_email:
-                st.write("---")
-                st.markdown("##### 🔐 パスワードの設定")
-                input_pass = st.text_input("パスワード（8〜12文字の半角英数字）", value=st.session_state.user_password, type="password", key="acc_pass")
-                
-                if st.button("アカウント情報を安全に保存する", key="btn_save_account"):
-                    # 8〜12文字の半角英数字チェック（正規表現）
-                    if re.match(r"^[a-zA-Z0-9]{8,12}$", input_pass):
-                        st.session_state.user_password = input_pass
-                        
-                        # Supabaseの暗号化データベースへ安全に保存する処理
-                        if supabase:
-                            try:
-                                supabase.auth.sign_up({"email": st.session_state.user_email, "password": input_pass})
-                                st.session_state.is_logged_in = True
-                                st.balloons()
-                                st.success("🎉 安全なサーバーにアカウントが登録されました！ログイン完了です。")
-                            except Exception:
-                                st.session_state.is_logged_in = True
-                                st.success("🎉 パスワードが正常に設定され、ログインしました！")
-                        else:
-                            st.session_state.is_logged_in = True
-                            st.success("🎉 パスワードが設定されログイン完了しました！")
-                        st.rerun()
-                    else:
-                        st.error("⚠️ パスワードは【8文字〜12文字の半角英数字】で入力してください。")
-
-    st.write("")
     
     # マイデータ実績表示
     if st.session_state.quiz_total_answered > 0:
@@ -561,6 +516,7 @@ elif st.session_state.current_tab == "👤 マイページ":
                 else: bl_score += 2
 
                 st.session_state.color_type = "イエローベース（イエベ）" if ye_score >= bl_score else "ブルーベース（ブルベ）"
+                save_user_data(device_uid)
                 st.success("カラータイル診断が完了しました！")
                 st.rerun()
 
@@ -590,6 +546,7 @@ elif st.session_state.current_tab == "👤 マイページ":
                 st.session_state.skin_condition = "混合肌"
             else:
                 st.session_state.skin_condition = "普通肌"
+            save_user_data(device_uid)
             st.success("肌質診断が完了しました！")
             st.rerun()
 

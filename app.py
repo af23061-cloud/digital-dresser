@@ -263,9 +263,8 @@ div[data-testid="stAlert"] {
 }
 
 /* =========================================================
-   📱 画面下部に常時固定される4タブ（PC・スマホ共通完全固定）
+   📱 画面下部に常時固定される4タブ（スマホでも絶対横4列固定）
    ========================================================= */
-/* #yk-bottom-nav-anchor の直後にある横並びブロックを画面最下部に固定 */
 div[data-testid="stElementContainer"]:has(#yk-bottom-nav-anchor) + div[data-testid="stHorizontalBlock"],
 div[data-testid="stMarkdown"]:has(#yk-bottom-nav-anchor) ~ div[data-testid="stHorizontalBlock"]:last-of-type {
     position: fixed !important;
@@ -274,18 +273,60 @@ div[data-testid="stMarkdown"]:has(#yk-bottom-nav-anchor) ~ div[data-testid="stHo
     transform: translateX(-50%) !important;
     width: 100% !important;
     max-width: 520px !important;
-    background: rgba(255, 255, 255, 0.97) !important;
+    background: rgba(255, 255, 255, 0.98) !important;
     backdrop-filter: blur(12px) !important;
     border-top: 2px solid #F5D5EC !important;
-    border-left: 1.5px solid #F5D5EC !important;
-    border-right: 1.5px solid #F5D5EC !important;
-    border-radius: 22px 22px 0 0 !important;
-    box-shadow: 0 -6px 24px rgba(190, 140, 205, 0.25) !important;
-    padding: 8px 10px 10px 10px !important;
+    border-radius: 20px 20px 0 0 !important;
+    box-shadow: 0 -4px 20px rgba(190, 140, 205, 0.25) !important;
+    padding: 6px 6px 8px 6px !important;
     z-index: 999999 !important;
-    display: grid !important;
-    grid-template-columns: repeat(4, 1fr) !important;
-    gap: 6px !important;
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    justify-content: space-between !important;
+    align-items: stretch !important;
+    gap: 4px !important;
+}
+
+div[data-testid="stElementContainer"]:has(#yk-bottom-nav-anchor) + div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"],
+div[data-testid="stMarkdown"]:has(#yk-bottom-nav-anchor) ~ div[data-testid="stHorizontalBlock"]:last-of-type > div[data-testid="stColumn"] {
+    flex: 1 1 25% !important;
+    width: 25% !important;
+    max-width: 25% !important;
+    min-width: 0 !important;
+}
+
+div[data-testid="stElementContainer"]:has(#yk-bottom-nav-anchor) + div[data-testid="stHorizontalBlock"] button,
+div[data-testid="stMarkdown"]:has(#yk-bottom-nav-anchor) ~ div[data-testid="stHorizontalBlock"]:last-of-type button {
+    width: 100% !important;
+    min-height: 48px !important;
+    padding: 4px 1px !important;
+    border-radius: 12px !important;
+    border: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    font-size: 10.5px !important;
+    font-weight: 700 !important;
+    line-height: 1.25 !important;
+    white-space: pre-line !important;
+    color: #8A7694 !important;
+}
+
+div[data-testid="stElementContainer"]:has(#yk-bottom-nav-anchor) + div[data-testid="stHorizontalBlock"] button p,
+div[data-testid="stMarkdown"]:has(#yk-bottom-nav-anchor) ~ div[data-testid="stHorizontalBlock"]:last-of-type button p {
+    font-size: 10.5px !important;
+    line-height: 1.25 !important;
+    margin: 0 !important;
+    white-space: pre-line !important;
+}
+
+div[data-testid="stElementContainer"]:has(#yk-bottom-nav-anchor) + div[data-testid="stHorizontalBlock"] button[kind="primary"],
+div[data-testid="stMarkdown"]:has(#yk-bottom-nav-anchor) ~ div[data-testid="stHorizontalBlock"]:last-of-type button[kind="primary"] {
+    background: linear-gradient(180deg, #FFE4F1 0%, #FFF5FA 100%) !important;
+    color: #E84A8A !important;
+    border-top: 3px solid #FF77AE !important;
+    border-radius: 12px !important;
+    box-shadow: none !important;
 }
 
 div[data-testid="stElementContainer"]:has(#yk-bottom-nav-anchor) + div[data-testid="stHorizontalBlock"] [data-testid="stColumn"],

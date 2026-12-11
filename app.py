@@ -2,6 +2,8 @@ import streamlit as st
 import json
 import random
 import uuid
+import base64
+import os
 from datetime import datetime, timezone, timedelta
 from supabase import create_client, Client
 
@@ -21,17 +23,302 @@ def init_supabase() -> Client:
 supabase = init_supabase()
 
 # =========================================================
-# ⚙️ ページ基本設定 ＆ デザインカスタマイズ
+# 🖼️ ローカルPNG画像をBase64変換してHTMLヘッダーに埋め込む関数
+# =========================================================
+@st.cache_data
+def get_base64_image(image_path: str) -> str:
+    if os.path.exists(image_path):
+        with open(image_path, "rb") as img_file:
+            return base64.b64encode(img_file.read()).decode("utf-8")
+    return ""
+
+def render_yumekawa_header(badge_text: str, title_html: str, subtitle_text: str, img_filename: str, extra_chip: str = ""):
+    img_b64 = get_base64_image(img_filename)
+    img_tag = f'<img src="data:image/png;base64,{img_b64}" class="yk-header-char" alt="character">' if img_b64 else ""
+    chip_html = f'<div class="yk-header-chip">{extra_chip}</div>' if extra_chip else ""
+
+    st.markdown(f"""
+    <div class="yk-header-card">
+        <div class="yk-sparkle s1">✦</div>
+        <div class="yk-sparkle s2">✧</div>
+        <div class="yk-sparkle s3">✦</div>
+        <div class="yk-header-text">
+            <div class="yk-header-badge">{badge_text}</div>
+            <div class="yk-header-title">{title_html}</div>
+            <div class="yk-header-sub">{subtitle_text}</div>
+            {chip_html}
+        </div>
+        {img_tag}
+    </div>
+    """, unsafe_allow_html=True)
+
+# =========================================================
+# ⚙️ ページ基本設定 ＆ ゆめかわCSSカスタマイズ
 # =========================================================
 st.set_page_config(
     page_title="コスメチェック",
-    layout="centered", # 中央寄せでスマホ風の幅に固定
+    layout="centered",
     initial_sidebar_state="collapsed"
 )
 
 st.markdown("""
 <style>
-/* ポップアップ内の横並びブロックをスマホでも強制的に5列グリッドにする */
+@import url('https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700;800&display=swap');
+
+/* 全体のフォントと淡いピンク＆ラベンダーグラデーション背景 */
+html, body, [class*="css"] {
+    font-family: 'M PLUS Rounded 1c', 'Hiragino Maru Gothic ProN', sans-serif !important;
+}
+
+.stApp {
+    background: linear-gradient(180deg, #F6EBFF 0%, #FCEBF6 45%, #FFF4F9 100%) !important;
+    background-attachment: fixed !important;
+}
+
+/* Streamlit標準ヘッダー・フッターを隠してアプリ風にする */
+header[data-testid="stHeader"] {
+    background: transparent !important;
+}
+footer {
+    visibility: hidden !important;
+}
+
+/* 下部固定ナビゲーションに隠れないよう下余白をしっかり確保 */
+.block-container {
+    padding-top: 1.2rem !important;
+    padding-bottom: 105px !important;
+    max-width: 520px !important;
+}
+
+/* =========================================================
+   🎀 キャラクター入りグラデーションヘッダーカード
+   ========================================================= */
+.yk-header-card {
+    position: relative;
+    background: linear-gradient(135deg, #EAD8FF 0%, #FAD6EC 55%, #FFE7F3 100%);
+    border-radius: 24px;
+    padding: 20px 18px;
+    min-height: 158px;
+    margin-bottom: 16px;
+    border: 2px solid rgba(255, 255, 255, 0.85);
+    box-shadow: 0 8px 24px rgba(196, 145, 215, 0.22);
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+}
+
+.yk-header-text {
+    position: relative;
+    z-index: 2;
+    max-width: 60%;
+}
+
+.yk-header-badge {
+    font-size: 13px;
+    font-weight: 700;
+    color: #6B537A;
+    margin-bottom: 2px;
+}
+
+.yk-header-title {
+    font-size: 25px;
+    font-weight: 800;
+    color: #FFFFFF;
+    line-height: 1.25;
+    letter-spacing: 0.02em;
+    text-shadow:
+        -1.5px -1.5px 0 #B987D6,
+         1.5px -1.5px 0 #B987D6,
+        -1.5px  1.5px 0 #B987D6,
+         1.5px  1.5px 0 #B987D6,
+         0px    3px   8px rgba(185, 135, 214, 0.45);
+    margin-bottom: 6px;
+}
+
+.yk-header-title span.pink-accent {
+    color: #FF6B9D;
+    text-shadow:
+        -1.5px -1.5px 0 #FFFFFF,
+         1.5px -1.5px 0 #FFFFFF,
+        -1.5px  1.5px 0 #FFFFFF,
+         1.5px  1.5px 0 #FFFFFF,
+         0px    3px   8px rgba(255, 107, 157, 0.35);
+}
+
+.yk-header-sub {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #5C4968;
+    line-height: 1.4;
+}
+
+.yk-header-chip {
+    display: inline-block;
+    margin-top: 8px;
+    background: rgba(255, 255, 255, 0.82);
+    color: #7D5A94;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(214, 174, 235, 0.6);
+}
+
+.yk-header-char {
+    position: absolute;
+    right: -6px;
+    bottom: -10px;
+    height: 175px;
+    width: auto;
+    object-fit: contain;
+    z-index: 1;
+    pointer-events: none;
+    filter: drop-shadow(0 4px 10px rgba(165, 115, 190, 0.25));
+}
+
+.yk-sparkle {
+    position: absolute;
+    color: #FFFFFF;
+    opacity: 0.85;
+    pointer-events: none;
+    z-index: 1;
+}
+.yk-sparkle.s1 { top: 12px; left: 48%; font-size: 16px; }
+.yk-sparkle.s2 { bottom: 16px; left: 42%; font-size: 12px; color: #FFF5B8; }
+.yk-sparkle.s3 { top: 22px; right: 38%; font-size: 14px; color: #FFF5B8; }
+
+/* =========================================================
+   🫧 カード・ボタン・入力フォームのゆめかわ化
+   ========================================================= */
+div[data-testid="stVerticalBlockBorderWrapper"] {
+    background: rgba(255, 255, 255, 0.88) !important;
+    border-radius: 20px !important;
+    border: 1.5px solid #F3D9EE !important;
+    box-shadow: 0 6px 18px rgba(212, 165, 215, 0.14) !important;
+    padding: 14px 16px !important;
+}
+
+/* 通常ボタン（角丸・パステルピンクグラデ） */
+.stButton > button {
+    border-radius: 999px !important;
+    border: 1.5px solid #F5C2DC !important;
+    background: linear-gradient(135deg, #FFFFFF 0%, #FFF0F7 100%) !important;
+    color: #7A4B78 !important;
+    font-weight: 700 !important;
+    padding: 0.45rem 1.1rem !important;
+    box-shadow: 0 3px 10px rgba(235, 155, 198, 0.22) !important;
+    transition: all 0.18s ease !important;
+}
+.stButton > button:hover {
+    border-color: #FF85B3 !important;
+    background: linear-gradient(135deg, #FFF2F8 0%, #FFE0EF 100%) !important;
+    color: #D94884 !important;
+    transform: translateY(-1px);
+}
+
+/* プライマリボタン（「➕ 登録する」など濃いめピンク） */
+.stButton > button[kind="primary"] {
+    width: 100% !important;
+    background: linear-gradient(135deg, #FF9EC4 0%, #FF77AE 100%) !important;
+    border: 2px solid #FFFFFF !important;
+    color: #FFFFFF !important;
+    font-size: 16px !important;
+    padding: 0.6rem 1.2rem !important;
+    box-shadow: 0 6px 16px rgba(255, 119, 174, 0.38) !important;
+}
+.stButton > button[kind="primary"]:hover {
+    background: linear-gradient(135deg, #FF8AB8 0%, #FF61A0 100%) !important;
+    color: #FFFFFF !important;
+}
+
+/* テキスト入力・セレクトボックスの丸み */
+div[data-baseweb="input"] > div,
+div[data-baseweb="select"] > div {
+    border-radius: 14px !important;
+    border: 1.5px solid #EAD1EC !important;
+    background-color: #FFFFFF !important;
+}
+
+/* 通知ボックス（st.info / st.warning / st.success）の可愛さアップ */
+div[data-testid="stAlert"] {
+    border-radius: 18px !important;
+    border: 1.5px solid #F2D5EE !important;
+    background: rgba(255, 255, 255, 0.85) !important;
+    color: #5C4366 !important;
+}
+
+/* 連続学習バッジバー */
+.yk-streak-banner {
+    background: linear-gradient(90deg, #FFF5FA 0%, #F7ECFF 50%, #FFF5FA 100%);
+    border: 1.5px solid #F4C8E4;
+    border-radius: 999px;
+    padding: 9px 16px;
+    text-align: center;
+    font-weight: 800;
+    font-size: 14.5px;
+    color: #6B4978;
+    margin-bottom: 14px;
+    box-shadow: 0 4px 12px rgba(215, 165, 220, 0.16);
+}
+.yk-streak-banner span {
+    color: #FF5E99;
+}
+
+/* =========================================================
+   📱 画面下部に常時固定される4タブ（ボトムナビゲーション）
+   ========================================================= */
+div[data-testid="stHorizontalBlock"]:has(button[key*="nav_"]) {
+    position: fixed !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    width: 100% !important;
+    max-width: 520px !important;
+    margin: 0 auto !important;
+    background: rgba(255, 255, 255, 0.96) !important;
+    backdrop-filter: blur(10px) !important;
+    border-top: 2px solid #F5D5EC !important;
+    border-radius: 22px 22px 0 0 !important;
+    box-shadow: 0 -6px 22px rgba(190, 140, 205, 0.22) !important;
+    padding: 6px 8px 10px 8px !important;
+    z-index: 99999 !important;
+    display: grid !important;
+    grid-template-columns: repeat(4, 1fr) !important;
+    gap: 4px !important;
+}
+
+div[data-testid="stHorizontalBlock"]:has(button[key*="nav_"]) [data-testid="stColumn"] {
+    width: 100% !important;
+    min-width: 0 !important;
+}
+
+div[data-testid="stHorizontalBlock"]:has(button[key*="nav_"]) button {
+    width: 100% !important;
+    min-height: 52px !important;
+    padding: 4px 2px !important;
+    border-radius: 14px !important;
+    border: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    font-size: 11px !important;
+    font-weight: 700 !important;
+    line-height: 1.25 !important;
+    white-space: pre-line !important;
+    color: #8A7694 !important;
+}
+
+/* 選択中（アクティブ）のタブをピンク背景で強調 */
+div[data-testid="stHorizontalBlock"]:has(button[key*="nav_"]) button[kind="primary"] {
+    background: linear-gradient(180deg, #FFE6F2 0%, #FFF5FA 100%) !important;
+    color: #E84A8A !important;
+    border-top: 3px solid #FF77AE !important;
+    border-radius: 12px !important;
+    box-shadow: none !important;
+}
+
+/* =========================================================
+   🎨 パーソナルカラー診断ポップアップ用グリッド調整
+   ========================================================= */
 div[data-testid="stDialog"] [data-testid="stHorizontalBlock"] {
     display: grid !important;
     grid-template-columns: repeat(5, 1fr) !important;
@@ -41,14 +328,12 @@ div[data-testid="stDialog"] [data-testid="stColumn"] {
     width: 100% !important;
     min-width: 0 !important;
 }
-/* 選択ボタンだけを小さくする（右上の✕ボタンには影響させない） */
 div[data-testid="stDialog"] [data-testid="stHorizontalBlock"] button {
     padding: 2px 0px !important;
     font-size: 10px !important;
     min-height: 24px !important;
     width: 100% !important;
 }
-/* 右上の✕（閉じる）ボタンの位置とサイズを固定し、タイトルと重ならないようにする */
 div[data-testid="stDialog"] button[aria-label="Close"] {
     position: absolute !important;
     top: 12px !important;
@@ -59,7 +344,6 @@ div[data-testid="stDialog"] button[aria-label="Close"] {
     padding: 0 !important;
     z-index: 999 !important;
 }
-/* タイトル文字が右上の✕ボタンに被らないよう右側に余白を作る */
 div[data-testid="stDialog"] [data-testid="stDialogHeader"],
 div[data-testid="stDialog"] h1,
 div[data-testid="stDialog"] h2,
@@ -75,7 +359,6 @@ div[data-testid="stDialog"] h3 {
 if "current_tab" not in st.session_state:
     st.session_state.current_tab = "🏠 ホーム"
 
-# 初回は「未設定（None）」にする
 if "color_type" not in st.session_state: st.session_state.color_type = None
 if "skin_condition" not in st.session_state: st.session_state.skin_condition = None
 if "cosmetic_items" not in st.session_state: st.session_state.cosmetic_items = []
@@ -143,6 +426,7 @@ def save_user_data(uid):
 if "data_loaded" not in st.session_state:
     load_user_data(device_uid)
     st.session_state.data_loaded = True
+
 CATEGORIES = ['下地', 'コンシーラー', 'ファンデーション', 'パウダー', 'チーク', 'ハイライト', 'アイブロウ', '眉マスカラ', 'アイシャドウ', 'マスカラ', 'アイライナー', 'リップ', 'ノーズシャドウ', 'その他']
 COLOR_TONES = ["赤系", "ピンク系", "オレンジ系", "コーラル系", "ベージュ系", "ブラウン系", "その他"]
 
@@ -154,11 +438,11 @@ ARTICLE_CONTENTS = {
 パーソナルカラーとは、その人の生まれ持った肌・髪・瞳の色と調和する「似合う色」のことです。
 
 - **イエローベース（イエベ）**: 黄みがかった肌に調和する、温かみのある色調。
-  * **イエベ春（Spring）**: 明るく華やかなコーラルピンク、アプリコット、ゴールド系。
-  * **イエベ秋（Autumn）**: 深みのあるシックなブラウン、テラコッタ、マスタード系。
+  - **イエベ春（Spring）**: 明るく華やかなコーラルピンク、アプリコット、ゴールド系。
+  - **イエベ秋（Autumn）**: 深みのあるシックなブラウン、テラコッタ、マスタード系。
 - **ブルーベース（ブルベ）**: 青みがかった肌に調和する、涼しげでクリアな色調。
-  * **ブルベ夏（Summer）**: 柔らかくスモーキーなラベンダー、ローズピンク、ベビーピンク系。
-  * **ブルベ冬（Winter）**: はっきりした鮮やかな真紅、ロイヤルブルー、ピュアホワイト。
+  - **ブルベ夏（Summer）**: 柔らかくスモーキーなラベンダー、ローズピンク、ベビーピンク系。
+  - **ブルベ冬（Winter）**: はっきりした鮮やかな真紅、ロイヤルブルー、ピュアホワイト。
 
 ---
 📚 **参考・監修元**: 日本パーソナルカラー協会 / 日本化粧品検定協会 公式テキスト
@@ -212,27 +496,16 @@ ARTICLE_CONTENTS = {
 }
 
 # =========================================================
-# 🎀 ナビゲーションバー（4タブ構成）
-# =========================================================
-cols = st.columns(4)
-tabs = ["🏠 ホーム", "📝 登録する", "📖 学ぶ", "👤 マイページ"]
-for idx, tab_name in enumerate(tabs):
-    with cols[idx]:
-        if st.button(tab_name, key=f"nav_{tab_name}"):
-            st.session_state.current_tab = tab_name
-            st.rerun()
-st.write("---")
-
-# =========================================================
 # 🏠 ホーム画面
 # =========================================================
 if st.session_state.current_tab == "🏠 ホーム":
-    st.caption("こんにちは 👋")
-    st.markdown("<h1 style='margin-top:-15px;'>コスメ<span style='color: #FF6584;'>チェック</span></h1>", unsafe_allow_html=True)
-    st.caption("買う前に後悔を防ごう ✨")
-    
-    st.write("")
-    
+    render_yumekawa_header(
+        badge_text="こんにちは 👋",
+        title_html='コスメ<span class="pink-accent">チェック</span>',
+        subtitle_text="買う前に後悔を防ごう ✨",
+        img_filename="girl_home.png"
+    )
+
     with st.container(border=True):
         st.markdown("#### 🛍️ コスメを登録")
         st.caption("持っているコスメを登録して管理しましょう")
@@ -242,55 +515,68 @@ if st.session_state.current_tab == "🏠 ホーム":
 
     st.info("💰 **今日のヒント**\n\n衝動買いの前に、まず手持ちをチェック！")
 
-    st.write("")
-    st.markdown("##### 登録済みのコスメ")
+    st.markdown("##### 🎀 登録済みのコスメ")
     if st.session_state.cosmetic_items:
         cols_item = st.columns(min(len(st.session_state.cosmetic_items), 3))
         for idx, item in enumerate(st.session_state.cosmetic_items[-3:]):
             with cols_item[idx]:
                 with st.container(border=True):
-                    st.caption(item["brand"])
+                    st.caption(item["brand"] if item["brand"] else "ブランド未設定")
                     st.markdown(f"**{item['name']}**")
                     st.caption(f"🎨 {item['tone']}")
     else:
-        st.caption("まだ登録されたコスメはありません。「登録する」タブから追加してみましょう！")
+        with st.container(border=True):
+            st.caption("まだ登録されたコスメはありません。「登録する」タブから追加してみましょう！✨")
 
 # =========================================================
-# 📝 登録する画面（カメラで画像/文字認識）
+# 📝 登録する画面
 # =========================================================
 elif st.session_state.current_tab == "📝 登録する":
-    st.markdown("### コスメを登録する")
-    st.caption("持っているコスメや購入したコスメ情報を登録しましょう 💖")
-    
-    st.write("")
-    st.markdown("##### 📝 コスメ情報の入力")
-    
-    in_name = st.text_input("商品名 *", placeholder="例：ジューシーラスティングティント")
-    in_brand = st.text_input("ブランド", placeholder="例：rom&nd")
-    
-    col_a, col_b = st.columns(2)
-    with col_a:
-        in_cat = st.selectbox("カテゴリ *", CATEGORIES)
-    with col_b:
-        in_tone = st.selectbox("色味 *", COLOR_TONES)
-    
-    if st.button("➕ 登録する", type="primary"):
-        if not in_name:
-            st.error("商品名を入力してください！")
-        else:
-            new_item = {"name": in_name, "brand": in_brand, "cat": in_cat, "tone": in_tone}
-            st.session_state.cosmetic_items.append(new_item)
-            save_user_data(device_uid)
-            st.balloons()
-            st.success(f"🎉 「{in_name}」を登録しました！")
+    render_yumekawa_header(
+        badge_text="My Dresser 💖",
+        title_html='コスメを<span class="pink-accent">登録する</span>',
+        subtitle_text="持っているコスメや購入したコスメ情報を登録しましょう",
+        img_filename="girl_register.png"
+    )
+
+    with st.container(border=True):
+        st.markdown("##### 📝 コスメ情報の入力")
+
+        in_name = st.text_input("商品名 *", placeholder="例：ジューシーラスティングティント")
+        in_brand = st.text_input("ブランド", placeholder="例：rom&nd")
+
+        col_a, col_b = st.columns(2)
+        with col_a:
+            in_cat = st.selectbox("カテゴリ *", CATEGORIES)
+        with col_b:
+            in_tone = st.selectbox("色味 *", COLOR_TONES)
+
+        st.write("")
+        if st.button("➕ 登録する", type="primary"):
+            if not in_name:
+                st.error("商品名を入力してください！")
+            else:
+                new_item = {"name": in_name, "brand": in_brand, "cat": in_cat, "tone": in_tone}
+                st.session_state.cosmetic_items.append(new_item)
+                save_user_data(device_uid)
+                st.balloons()
+                st.success(f"🎉 「{in_name}」を登録しました！")
+
 # =========================================================
 # 📖 学ぶ画面（教科書風記事 ＆ ランダム出題クイズ）
 # =========================================================
 elif st.session_state.current_tab == "📖 学ぶ":
-    st.markdown("### 学ぶ")
-    st.caption("美容の知識を深めよう 📚")
-    
-    st.warning(f"🔥 継続学習 {st.session_state.streak_days}日目！")
+    render_yumekawa_header(
+        badge_text="Beauty Lesson 📚",
+        title_html='美容を<span class="pink-accent">学ぶ</span>',
+        subtitle_text="正しい知識で、賢くかわいくなろう ✨",
+        img_filename="girl_learn.png"
+    )
+
+    st.markdown(
+        f'<div class="yk-streak-banner">🔥 継続学習 <span>{st.session_state.streak_days}日目！</span></div>',
+        unsafe_allow_html=True
+    )
 
     # 教科書ポップアップモーダル表示機能
     @st.dialog("📖 教科書で学ぶ")
@@ -302,6 +588,7 @@ elif st.session_state.current_tab == "📖 学ぶ":
             st.toast("閲覧数をカウントしました！")
             st.rerun()
 
+    st.markdown("##### 📖 教科書で学ぶ")
     articles = [
         ("🌸 イエベとブルベ", "約1分"),
         ("💧 肌質の違い", "約2分"),
@@ -318,9 +605,9 @@ elif st.session_state.current_tab == "📖 学ぶ":
                 if st.button("読む", key=f"read_{title}"):
                     open_article_modal(title)
 
-    st.write("---")
+    st.write("")
     st.markdown("##### 🏆 理解度チェッククイズ（1日10問・毎日24時更新）")
-    
+
     try:
         with open("quizzes.json", "r", encoding="utf-8") as f:
             all_quizzes = json.load(f)
@@ -331,7 +618,7 @@ elif st.session_state.current_tab == "📖 学ぶ":
     if all_quizzes:
         seed_str = f"{device_uid}_{today_jst_str}"
         rng = random.Random(seed_str)
-        
+
         sample_count = min(10, len(all_quizzes))
         daily_quizzes = rng.sample(all_quizzes, sample_count)
 
@@ -341,59 +628,62 @@ elif st.session_state.current_tab == "📖 学ぶ":
         if "user_answer" not in st.session_state:
             st.session_state.user_answer = None
 
-        if idx < len(daily_quizzes):
-            q = daily_quizzes[idx]
-            st.progress((idx + 1) / len(daily_quizzes))
-            st.caption(f"📅 {today_jst_str} のチャレンジ ｜ 第 {idx + 1} 問 / 全 {len(daily_quizzes)} 問")
-            st.subheader(q["question"])
+        with st.container(border=True):
+            if idx < len(daily_quizzes):
+                q = daily_quizzes[idx]
+                st.progress((idx + 1) / len(daily_quizzes))
+                st.caption(f"📅 {today_jst_str} のチャレンジ ｜ 第 {idx + 1} 問 / 全 {len(daily_quizzes)} 問")
+                st.subheader(q["question"])
 
-            for i, option in enumerate(q["options"]):
-                if st.button(option, key=f"q_{today_jst_str}_{idx}_opt_{i}"):
-                    st.session_state.user_answer = i
+                for i, option in enumerate(q["options"]):
+                    if st.button(option, key=f"q_{today_jst_str}_{idx}_opt_{i}"):
+                        st.session_state.user_answer = i
 
-            if st.session_state.user_answer is not None:
-                ans = st.session_state.user_answer
-                is_correct = (ans == q["answer"])
-                
-                if is_correct:
-                    st.success("🎉 正解！")
-                else:
-                    st.error(f"❌ 不正解… （正解: {q['options'][q['answer']]})")
-                
-                st.info(f"💡 解説: {q['explanation']}\n\n📚 参考：日本化粧品検定協会 公式テキスト / 日本パーソナルカラー協会")
+                if st.session_state.user_answer is not None:
+                    ans = st.session_state.user_answer
+                    is_correct = (ans == q["answer"])
 
-                if st.button("次の問題へ ➡️", key=f"next_{today_jst_str}_{idx}"):
-                    st.session_state.quiz_total_answered += 1
-                    new_score = current_score
                     if is_correct:
-                        st.session_state.quiz_total_correct += 1
-                        new_score += 1
+                        st.success("🎉 正解！")
+                    else:
+                        st.error(f"❌ 不正解… （正解: {q['options'][q['answer']]})")
 
-                    st.query_params["q_idx"] = str(idx + 1)
-                    st.query_params["q_score"] = str(new_score)
-                    st.session_state.user_answer = None
+                    st.info(f"💡 解説: {q['explanation']}\n\n📚 参考：日本化粧品検定協会 公式テキスト / 日本パーソナルカラー協会")
+
+                    if st.button("次の問題へ ➡️", key=f"next_{today_jst_str}_{idx}"):
+                        st.session_state.quiz_total_answered += 1
+                        new_score = current_score
+                        if is_correct:
+                            st.session_state.quiz_total_correct += 1
+                            new_score += 1
+
+                        st.query_params["q_idx"] = str(idx + 1)
+                        st.query_params["q_score"] = str(new_score)
+                        st.session_state.user_answer = None
+                        save_user_data(device_uid)
+                        st.rerun()
+
+            else:
+                if st.session_state.last_quiz_completed_date != today_jst_str:
+                    st.session_state.streak_days += 1
+                    st.session_state.last_quiz_completed_date = today_jst_str
                     save_user_data(device_uid)
-                    st.rerun()
+                    st.balloons()
 
-        else:
-            if st.session_state.last_quiz_completed_date != today_jst_str:
-                st.session_state.streak_days += 1
-                st.session_state.last_quiz_completed_date = today_jst_str
-                save_user_data(device_uid)
-                st.balloons()
-
-            st.success(f"🎉 **今日はもう終わりだよ！また明日挑戦してね！**\n\n本日の成績：**{len(daily_quizzes)} 問中 {current_score} 問 正解！**\n\n（毎日24時に新しい10問に更新されます ✨）")
+                st.success(f"🎉 **今日はもう終わりだよ！また明日挑戦してね！**\n\n本日の成績：**{len(daily_quizzes)} 問中 {current_score} 問 正解！**\n\n（毎日24時に新しい10問に更新されます ✨）")
 
 # =========================================================
-# 👤 マイページ画面（会員登録・ログイン ＆ 各種診断）
+# 👤 マイページ画面（マイデータ ＆ 各種診断）
 # =========================================================
 elif st.session_state.current_tab == "👤 マイページ":
-    st.markdown("### マイページ")
-    st.caption("プロフィール ＆ 各種診断 📊")
+    render_yumekawa_header(
+        badge_text="Profile & Check 📊",
+        title_html='マイ<span class="pink-accent">ページ</span>',
+        subtitle_text="プロフィール ＆ 各種診断",
+        img_filename="girl_mypage.png",
+        extra_chip=f"ID: {device_uid}"
+    )
 
-
-    
-    # マイデータ実績表示
     if st.session_state.quiz_total_answered > 0:
         accuracy = round((st.session_state.quiz_total_correct / st.session_state.quiz_total_answered) * 100)
     else:
@@ -410,9 +700,7 @@ elif st.session_state.current_tab == "👤 マイページ":
             st.metric("クイズ正解率", f"{accuracy} %")
             st.metric("継続学習日数", f"{st.session_state.streak_days} 日")
 
-    st.write("---")
-
-    # 🌸 パーソナルカラー診断ダイアログ（画面閉じ防止・フラグメント部分更新版）
+    # 🌸 パーソナルカラー診断ダイアログ
     @st.dialog("🌸 パーソナルカラー診断（カラータイル方式）")
     def open_color_diag():
         st.caption("自分のお肌や各パーツに最も近い色タイル（各30色）の下にある「選択」ボタンを押してね")
@@ -501,14 +789,14 @@ elif st.session_state.current_tab == "👤 マイページ":
             if st.button("診断結果を見る", key="btn_submit_color_diag"):
                 ye_score = 0
                 bl_score = 0
-                
+
                 flat_vein = [c for row in vein_tiles for c in row]
                 flat_sclera = [c for row in sclera_tiles for c in row]
                 flat_lip = [c for row in lip_tiles for c in row]
 
                 if st.session_state.selected_vein_tile in flat_vein[15:]: ye_score += 2
                 else: bl_score += 2
-                
+
                 if st.session_state.selected_sclera_tile in flat_sclera[5:15]: ye_score += 2
                 else: bl_score += 2
 
@@ -562,8 +850,6 @@ elif st.session_state.current_tab == "👤 マイページ":
             if st.button("再診断する", key="btn_re_color_diag"):
                 open_color_diag()
 
-    st.write("")
-
     # 2. 肌質診断カード
     with st.container(border=True):
         st.markdown("🧴 **肌質診断**")
@@ -575,3 +861,20 @@ elif st.session_state.current_tab == "👤 マイページ":
             st.write(f"**現在の設定：** {st.session_state.skin_condition}")
             if st.button("再診断する", key="btn_re_skin_diag"):
                 open_skin_diag()
+
+# =========================================================
+# 🎀 画面下固定ナビゲーションバー（4タブ構成）
+# =========================================================
+nav_items = [
+    ("🏠 ホーム", "🏠\nホーム"),
+    ("📝 登録する", "📝\n登録する"),
+    ("📖 学ぶ", "📖\n学ぶ"),
+    ("👤 マイページ", "👤\nマイページ")
+]
+cols = st.columns(4)
+for idx, (tab_id, label) in enumerate(nav_items):
+    with cols[idx]:
+        btn_type = "primary" if st.session_state.current_tab == tab_id else "secondary"
+        if st.button(label, key=f"nav_{tab_id}", type=btn_type):
+            st.session_state.current_tab = tab_id
+            st.rerun()

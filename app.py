@@ -27,9 +27,12 @@ supabase = init_supabase()
 # =========================================================
 @st.cache_data
 def get_base64_image(image_path: str) -> str:
-    if os.path.exists(image_path):
-        with open(image_path, "rb") as img_file:
-            return base64.b64encode(img_file.read()).decode("utf-8")
+    # ファイル名の大文字・小文字違いやパス揺れにも対応して検索
+    target_lower = image_path.lower()
+    for fname in os.listdir("."):
+        if fname.lower() == target_lower and os.path.isfile(fname):
+            with open(fname, "rb") as img_file:
+                return base64.b64encode(img_file.read()).decode("utf-8")
     return ""
 
 def render_yumekawa_header(badge_text: str, title_html: str, subtitle_text: str, img_filename: str, extra_chip: str = ""):
@@ -37,20 +40,22 @@ def render_yumekawa_header(badge_text: str, title_html: str, subtitle_text: str,
     img_tag = f'<img src="data:image/png;base64,{img_b64}" class="yk-header-char" alt="character">' if img_b64 else ""
     chip_html = f'<div class="yk-header-chip">{extra_chip}</div>' if extra_chip else ""
 
-    st.markdown(f"""
-    <div class="yk-header-card">
-        <div class="yk-sparkle s1">✦</div>
-        <div class="yk-sparkle s2">✧</div>
-        <div class="yk-sparkle s3">✦</div>
-        <div class="yk-header-text">
-            <div class="yk-header-badge">{badge_text}</div>
-            <div class="yk-header-title">{title_html}</div>
-            <div class="yk-header-sub">{subtitle_text}</div>
-            {chip_html}
-        </div>
-        {img_tag}
-    </div>
-    """, unsafe_allow_html=True)
+    # 空行を一切入れない1行連結HTMLにして、</div>が画面に漏れるのを完全に防止
+    header_html = (
+        f'<div class="yk-header-card">'
+        f'<div class="yk-sparkle s1">✦</div>'
+        f'<div class="yk-sparkle s2">✧</div>'
+        f'<div class="yk-sparkle s3">✦</div>'
+        f'<div class="yk-header-text">'
+        f'<div class="yk-header-badge">{badge_text}</div>'
+        f'<div class="yk-header-title">{title_html}</div>'
+        f'<div class="yk-header-sub">{subtitle_text}</div>'
+        f'{chip_html}'
+        f'</div>'
+        f'{img_tag}'
+        f'</div>'
+    )
+    st.markdown(header_html, unsafe_allow_html=True)
 
 # =========================================================
 # ⚙️ ページ基本設定 ＆ ゆめかわCSSカスタマイズ
@@ -65,7 +70,6 @@ st.markdown("""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700;800&display=swap');
 
-/* 全体のフォントと淡いピンク＆ラベンダーグラデーション背景 */
 html, body, [class*="css"] {
     font-family: 'M PLUS Rounded 1c', 'Hiragino Maru Gothic ProN', sans-serif !important;
 }
@@ -75,7 +79,6 @@ html, body, [class*="css"] {
     background-attachment: fixed !important;
 }
 
-/* Streamlit標準ヘッダー・フッターを隠してアプリ風にする */
 header[data-testid="stHeader"] {
     background: transparent !important;
 }
@@ -86,7 +89,7 @@ footer {
 /* 下部固定ナビゲーションに隠れないよう下余白をしっかり確保 */
 .block-container {
     padding-top: 1.2rem !important;
-    padding-bottom: 105px !important;
+    padding-bottom: 115px !important;
     max-width: 520px !important;
 }
 
@@ -98,7 +101,7 @@ footer {
     background: linear-gradient(135deg, #EAD8FF 0%, #FAD6EC 55%, #FFE7F3 100%);
     border-radius: 24px;
     padding: 20px 18px;
-    min-height: 158px;
+    min-height: 162px;
     margin-bottom: 16px;
     border: 2px solid rgba(255, 255, 255, 0.85);
     box-shadow: 0 8px 24px rgba(196, 145, 215, 0.22);
@@ -110,7 +113,7 @@ footer {
 .yk-header-text {
     position: relative;
     z-index: 2;
-    max-width: 60%;
+    max-width: 58%;
 }
 
 .yk-header-badge {
@@ -121,7 +124,7 @@ footer {
 }
 
 .yk-header-title {
-    font-size: 25px;
+    font-size: 24px;
     font-weight: 800;
     color: #FFFFFF;
     line-height: 1.25;
@@ -146,7 +149,7 @@ footer {
 }
 
 .yk-header-sub {
-    font-size: 12.5px;
+    font-size: 12px;
     font-weight: 700;
     color: #5C4968;
     line-height: 1.4;
@@ -155,7 +158,7 @@ footer {
 .yk-header-chip {
     display: inline-block;
     margin-top: 8px;
-    background: rgba(255, 255, 255, 0.82);
+    background: rgba(255, 255, 255, 0.85);
     color: #7D5A94;
     font-size: 11px;
     font-weight: 700;
@@ -166,8 +169,8 @@ footer {
 
 .yk-header-char {
     position: absolute;
-    right: -6px;
-    bottom: -10px;
+    right: -4px;
+    bottom: -8px;
     height: 175px;
     width: auto;
     object-fit: contain;
@@ -198,7 +201,6 @@ div[data-testid="stVerticalBlockBorderWrapper"] {
     padding: 14px 16px !important;
 }
 
-/* 通常ボタン（角丸・パステルピンクグラデ） */
 .stButton > button {
     border-radius: 999px !important;
     border: 1.5px solid #F5C2DC !important;
@@ -216,7 +218,6 @@ div[data-testid="stVerticalBlockBorderWrapper"] {
     transform: translateY(-1px);
 }
 
-/* プライマリボタン（「➕ 登録する」など濃いめピンク） */
 .stButton > button[kind="primary"] {
     width: 100% !important;
     background: linear-gradient(135deg, #FF9EC4 0%, #FF77AE 100%) !important;
@@ -231,7 +232,6 @@ div[data-testid="stVerticalBlockBorderWrapper"] {
     color: #FFFFFF !important;
 }
 
-/* テキスト入力・セレクトボックスの丸み */
 div[data-baseweb="input"] > div,
 div[data-baseweb="select"] > div {
     border-radius: 14px !important;
@@ -239,7 +239,6 @@ div[data-baseweb="select"] > div {
     background-color: #FFFFFF !important;
 }
 
-/* 通知ボックス（st.info / st.warning / st.success）の可愛さアップ */
 div[data-testid="stAlert"] {
     border-radius: 18px !important;
     border: 1.5px solid #F2D5EE !important;
@@ -247,7 +246,6 @@ div[data-testid="stAlert"] {
     color: #5C4366 !important;
 }
 
-/* 連続学習バッジバー */
 .yk-streak-banner {
     background: linear-gradient(90deg, #FFF5FA 0%, #F7ECFF 50%, #FFF5FA 100%);
     border: 1.5px solid #F4C8E4;
@@ -265,36 +263,41 @@ div[data-testid="stAlert"] {
 }
 
 /* =========================================================
-   📱 画面下部に常時固定される4タブ（ボトムナビゲーション）
+   📱 画面下部に常時固定される4タブ（PC・スマホ共通完全固定）
    ========================================================= */
-div[data-testid="stHorizontalBlock"]:has(button[key*="nav_"]) {
+/* #yk-bottom-nav-anchor の直後にある横並びブロックを画面最下部に固定 */
+div[data-testid="stElementContainer"]:has(#yk-bottom-nav-anchor) + div[data-testid="stHorizontalBlock"],
+div[data-testid="stMarkdown"]:has(#yk-bottom-nav-anchor) ~ div[data-testid="stHorizontalBlock"]:last-of-type {
     position: fixed !important;
     bottom: 0 !important;
-    left: 0 !important;
-    right: 0 !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
     width: 100% !important;
     max-width: 520px !important;
-    margin: 0 auto !important;
-    background: rgba(255, 255, 255, 0.96) !important;
-    backdrop-filter: blur(10px) !important;
+    background: rgba(255, 255, 255, 0.97) !important;
+    backdrop-filter: blur(12px) !important;
     border-top: 2px solid #F5D5EC !important;
+    border-left: 1.5px solid #F5D5EC !important;
+    border-right: 1.5px solid #F5D5EC !important;
     border-radius: 22px 22px 0 0 !important;
-    box-shadow: 0 -6px 22px rgba(190, 140, 205, 0.22) !important;
-    padding: 6px 8px 10px 8px !important;
-    z-index: 99999 !important;
+    box-shadow: 0 -6px 24px rgba(190, 140, 205, 0.25) !important;
+    padding: 8px 10px 10px 10px !important;
+    z-index: 999999 !important;
     display: grid !important;
     grid-template-columns: repeat(4, 1fr) !important;
-    gap: 4px !important;
+    gap: 6px !important;
 }
 
-div[data-testid="stHorizontalBlock"]:has(button[key*="nav_"]) [data-testid="stColumn"] {
+div[data-testid="stElementContainer"]:has(#yk-bottom-nav-anchor) + div[data-testid="stHorizontalBlock"] [data-testid="stColumn"],
+div[data-testid="stMarkdown"]:has(#yk-bottom-nav-anchor) ~ div[data-testid="stHorizontalBlock"]:last-of-type [data-testid="stColumn"] {
     width: 100% !important;
     min-width: 0 !important;
 }
 
-div[data-testid="stHorizontalBlock"]:has(button[key*="nav_"]) button {
+div[data-testid="stElementContainer"]:has(#yk-bottom-nav-anchor) + div[data-testid="stHorizontalBlock"] button,
+div[data-testid="stMarkdown"]:has(#yk-bottom-nav-anchor) ~ div[data-testid="stHorizontalBlock"]:last-of-type button {
     width: 100% !important;
-    min-height: 52px !important;
+    min-height: 54px !important;
     padding: 4px 2px !important;
     border-radius: 14px !important;
     border: none !important;
@@ -302,14 +305,25 @@ div[data-testid="stHorizontalBlock"]:has(button[key*="nav_"]) button {
     box-shadow: none !important;
     font-size: 11px !important;
     font-weight: 700 !important;
-    line-height: 1.25 !important;
+    line-height: 1.3 !important;
     white-space: pre-line !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
     color: #8A7694 !important;
 }
 
+div[data-testid="stElementContainer"]:has(#yk-bottom-nav-anchor) + div[data-testid="stHorizontalBlock"] button p,
+div[data-testid="stMarkdown"]:has(#yk-bottom-nav-anchor) ~ div[data-testid="stHorizontalBlock"]:last-of-type button p {
+    font-size: 11px !important;
+    line-height: 1.3 !important;
+    margin: 0 !important;
+    white-space: pre-line !important;
+}
+
 /* 選択中（アクティブ）のタブをピンク背景で強調 */
-div[data-testid="stHorizontalBlock"]:has(button[key*="nav_"]) button[kind="primary"] {
-    background: linear-gradient(180deg, #FFE6F2 0%, #FFF5FA 100%) !important;
+div[data-testid="stElementContainer"]:has(#yk-bottom-nav-anchor) + div[data-testid="stHorizontalBlock"] button[kind="primary"],
+div[data-testid="stMarkdown"]:has(#yk-bottom-nav-anchor) ~ div[data-testid="stHorizontalBlock"]:last-of-type button[kind="primary"] {
+    background: linear-gradient(180deg, #FFE4F1 0%, #FFF5FA 100%) !important;
     color: #E84A8A !important;
     border-top: 3px solid #FF77AE !important;
     border-radius: 12px !important;
@@ -368,16 +382,13 @@ if "article_views" not in st.session_state: st.session_state.article_views = 0
 if "streak_days" not in st.session_state: st.session_state.streak_days = 0
 if "last_quiz_completed_date" not in st.session_state: st.session_state.last_quiz_completed_date = None
 
-# 日本時間（JST）の今日の日付を取得
 JST = timezone(timedelta(hours=+9), 'JST')
 today_jst_str = datetime.now(JST).strftime("%Y-%m-%d")
 
-# 端末ごとの固有ID（初回アクセス時に自動生成してURLに保持）
 if "uid" not in st.query_params:
     st.query_params["uid"] = str(uuid.uuid4())[:8]
 device_uid = st.query_params["uid"]
 
-# 日付が変わったらURLのクイズ進行状況をリセット
 if st.query_params.get("q_date") != today_jst_str:
     st.query_params["q_date"] = today_jst_str
     st.query_params["q_idx"] = "0"
@@ -430,7 +441,6 @@ if "data_loaded" not in st.session_state:
 CATEGORIES = ['下地', 'コンシーラー', 'ファンデーション', 'パウダー', 'チーク', 'ハイライト', 'アイブロウ', '眉マスカラ', 'アイシャドウ', 'マスカラ', 'アイライナー', 'リップ', 'ノーズシャドウ', 'その他']
 COLOR_TONES = ["赤系", "ピンク系", "オレンジ系", "コーラル系", "ベージュ系", "ブラウン系", "その他"]
 
-# 📚 教科書用記事コンテンツ（日本化粧品検定協会・日本パーソナルカラー協会参照）
 ARTICLE_CONTENTS = {
     "🌸 イエベとブルベ": """
 ### 🌸 イエローベースとブルーベース（パーソナルカラー基礎）
@@ -578,7 +588,6 @@ elif st.session_state.current_tab == "📖 学ぶ":
         unsafe_allow_html=True
     )
 
-    # 教科書ポップアップモーダル表示機能
     @st.dialog("📖 教科書で学ぶ")
     def open_article_modal(title):
         st.markdown(ARTICLE_CONTENTS.get(title, "該当する解説記事が見つかりません。"))
@@ -722,18 +731,10 @@ elif st.session_state.current_tab == "👤 マイページ":
                             border_css = "4px solid #000000" if is_selected else "1px solid #E0E0E0"
                             shadow_css = "0 3px 8px rgba(0,0,0,0.4)" if is_selected else "none"
 
-                            st.markdown(f"""
-                                <div style="
-                                    background-color: {color};
-                                    width: 100%;
-                                    aspect-ratio: 1 / 1;
-                                    border-radius: 10px;
-                                    border: {border_css};
-                                    box-shadow: {shadow_css};
-                                    box-sizing: border-box;
-                                    margin-bottom: 4px;
-                                "></div>
-                            """, unsafe_allow_html=True)
+                            st.markdown(
+                                f'<div style="background-color:{color};width:100%;aspect-ratio:1/1;border-radius:10px;border:{border_css};box-shadow:{shadow_css};box-sizing:border-box;margin-bottom:4px;"></div>',
+                                unsafe_allow_html=True
+                            )
 
                             if st.button("選択", key=f"{prefix_key}_{row_idx}_{col_idx}"):
                                 st.session_state[session_key] = color
@@ -865,6 +866,8 @@ elif st.session_state.current_tab == "👤 マイページ":
 # =========================================================
 # 🎀 画面下固定ナビゲーションバー（4タブ構成）
 # =========================================================
+st.markdown('<div id="yk-bottom-nav-anchor"></div>', unsafe_allow_html=True)
+
 nav_items = [
     ("🏠 ホーム", "🏠\nホーム"),
     ("📝 登録する", "📝\n登録する"),

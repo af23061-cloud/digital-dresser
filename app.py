@@ -1,4 +1,5 @@
 import streamlit as st
+import streamlit.components.v1 as components
 import json
 import random
 import uuid
@@ -23,11 +24,67 @@ def init_supabase() -> Client:
 supabase = init_supabase()
 
 # =========================================================
+# ⚙️ ページ基本設定
+# =========================================================
+st.set_page_config(
+    page_title="コスメチェック",
+    layout="centered",
+    initial_sidebar_state="collapsed"
+)
+
+# =========================================================
+# 📱 スマホ本体（LocalStorage）にIDを永久保存・自動復元する仕組み
+# =========================================================
+# URLにuidがない場合、スマホ本体(localStorage)から保存済みIDを探し、なければ新規発行して保存
+url_uid = st.query_params.get("uid", "")
+new_generated_uid = str(uuid.uuid4())[:8]
+
+components.html(f"""
+<script>
+(function() {{
+    const STORAGE_KEY = "cosme_check_permanent_uid";
+    const urlParams = new URLSearchParams(window.parent.location.search);
+    let urlUid = urlParams.get("uid");
+    let savedUid = null;
+
+    try {{
+        savedUid = window.parent.localStorage.getItem(STORAGE_KEY);
+    }} catch (e) {{
+        try {{ savedUid = localStorage.getItem(STORAGE_KEY); }} catch (e2) {{}}
+    }}
+
+    if (urlUid && urlUid.length >= 4) {{
+        // URLにuidがある場合はスマホ本体にも記憶させる
+        if (savedUid !== urlUid) {{
+            try {{ window.parent.localStorage.setItem(STORAGE_KEY, urlUid); }} catch (e) {{}}
+            try {{ localStorage.setItem(STORAGE_KEY, urlUid); }} catch (e) {{}}
+        }}
+    }} else {{
+        // ホーム画面起動などでURLにuidがない場合、スマホ本体のIDを復元（なければ新規発行）
+        let targetUid = (savedUid && savedUid.length >= 4) ? savedUid : "{new_generated_uid}";
+        try {{ window.parent.localStorage.setItem(STORAGE_KEY, targetUid); }} catch (e) {{}}
+        try {{ localStorage.setItem(STORAGE_KEY, targetUid); }} catch (e) {{}}
+
+        urlParams.set("uid", targetUid);
+        const newUrl = window.parent.location.pathname + "?" + urlParams.toString();
+        window.parent.location.replace(newUrl);
+    }}
+}})();
+</script>
+""", height=0, width=0)
+
+# URLにuidがまだ付与されていない初回リダイレクト待機中は読み込み表示にしてデータ上書きを防ぐ
+if not url_uid:
+    st.markdown("<div style='text-align:center; padding-top:120px; color:#8A6B94; font-weight:bold;'>✨ データを読み込んでいます...</div>", unsafe_allow_html=True)
+    st.stop()
+
+device_uid = url_uid
+
+# =========================================================
 # 🖼️ ローカルPNG画像をBase64変換してHTMLヘッダーに埋め込む関数
 # =========================================================
 @st.cache_data
 def get_base64_image(image_path: str) -> str:
-    # ファイル名の大文字・小文字違いやパス揺れにも対応して検索
     target_lower = image_path.lower()
     for fname in os.listdir("."):
         if fname.lower() == target_lower and os.path.isfile(fname):
@@ -40,7 +97,6 @@ def render_yumekawa_header(badge_text: str, title_html: str, subtitle_text: str,
     img_tag = f'<img src="data:image/png;base64,{img_b64}" class="yk-header-char" alt="character">' if img_b64 else ""
     chip_html = f'<div class="yk-header-chip">{extra_chip}</div>' if extra_chip else ""
 
-    # 空行を一切入れない1行連結HTMLにして、</div>が画面に漏れるのを完全に防止
     header_html = (
         f'<div class="yk-header-card">'
         f'<div class="yk-sparkle s1">✦</div>'
@@ -58,14 +114,8 @@ def render_yumekawa_header(badge_text: str, title_html: str, subtitle_text: str,
     st.markdown(header_html, unsafe_allow_html=True)
 
 # =========================================================
-# ⚙️ ページ基本設定 ＆ ゆめかわCSSカスタマイズ
+# 🎨 ゆめかわCSSカスタマイズ（PC・スマホ共通）
 # =========================================================
-st.set_page_config(
-    page_title="コスメチェック",
-    layout="centered",
-    initial_sidebar_state="collapsed"
-)
-
 st.markdown("""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700;800&display=swap');
@@ -86,16 +136,13 @@ footer {
     visibility: hidden !important;
 }
 
-/* 下部固定ナビゲーションに隠れないよう下余白をしっかり確保 */
 .block-container {
     padding-top: 1.2rem !important;
     padding-bottom: 115px !important;
     max-width: 520px !important;
 }
 
-/* =========================================================
-   🎀 キャラクター入りグラデーションヘッダーカード
-   ========================================================= */
+/* キャラクター入りグラデーションヘッダーカード */
 .yk-header-card {
     position: relative;
     background: linear-gradient(135deg, #EAD8FF 0%, #FAD6EC 55%, #FFE7F3 100%);
@@ -190,9 +237,7 @@ footer {
 .yk-sparkle.s2 { bottom: 16px; left: 42%; font-size: 12px; color: #FFF5B8; }
 .yk-sparkle.s3 { top: 22px; right: 38%; font-size: 14px; color: #FFF5B8; }
 
-/* =========================================================
-   🫧 カード・ボタン・入力フォームのゆめかわ化
-   ========================================================= */
+/* カード・ボタン・入力フォーム */
 div[data-testid="stVerticalBlockBorderWrapper"] {
     background: rgba(255, 255, 255, 0.88) !important;
     border-radius: 20px !important;
@@ -262,9 +307,7 @@ div[data-testid="stAlert"] {
     color: #FF5E99;
 }
 
-/* =========================================================
-   📱 画面下部に常時固定される4タブ（スマホでも絶対横4列固定）
-   ========================================================= */
+/* 画面下部に常時固定される4タブ（スマホでも絶対横4列固定） */
 div[data-testid="stElementContainer"]:has(#yk-bottom-nav-anchor) + div[data-testid="stHorizontalBlock"],
 div[data-testid="stMarkdown"]:has(#yk-bottom-nav-anchor) ~ div[data-testid="stHorizontalBlock"]:last-of-type {
     position: fixed !important;
@@ -329,51 +372,7 @@ div[data-testid="stMarkdown"]:has(#yk-bottom-nav-anchor) ~ div[data-testid="stHo
     box-shadow: none !important;
 }
 
-div[data-testid="stElementContainer"]:has(#yk-bottom-nav-anchor) + div[data-testid="stHorizontalBlock"] [data-testid="stColumn"],
-div[data-testid="stMarkdown"]:has(#yk-bottom-nav-anchor) ~ div[data-testid="stHorizontalBlock"]:last-of-type [data-testid="stColumn"] {
-    width: 100% !important;
-    min-width: 0 !important;
-}
-
-div[data-testid="stElementContainer"]:has(#yk-bottom-nav-anchor) + div[data-testid="stHorizontalBlock"] button,
-div[data-testid="stMarkdown"]:has(#yk-bottom-nav-anchor) ~ div[data-testid="stHorizontalBlock"]:last-of-type button {
-    width: 100% !important;
-    min-height: 54px !important;
-    padding: 4px 2px !important;
-    border-radius: 14px !important;
-    border: none !important;
-    background: transparent !important;
-    box-shadow: none !important;
-    font-size: 11px !important;
-    font-weight: 700 !important;
-    line-height: 1.3 !important;
-    white-space: pre-line !important;
-    overflow: visible !important;
-    text-overflow: clip !important;
-    color: #8A7694 !important;
-}
-
-div[data-testid="stElementContainer"]:has(#yk-bottom-nav-anchor) + div[data-testid="stHorizontalBlock"] button p,
-div[data-testid="stMarkdown"]:has(#yk-bottom-nav-anchor) ~ div[data-testid="stHorizontalBlock"]:last-of-type button p {
-    font-size: 11px !important;
-    line-height: 1.3 !important;
-    margin: 0 !important;
-    white-space: pre-line !important;
-}
-
-/* 選択中（アクティブ）のタブをピンク背景で強調 */
-div[data-testid="stElementContainer"]:has(#yk-bottom-nav-anchor) + div[data-testid="stHorizontalBlock"] button[kind="primary"],
-div[data-testid="stMarkdown"]:has(#yk-bottom-nav-anchor) ~ div[data-testid="stHorizontalBlock"]:last-of-type button[kind="primary"] {
-    background: linear-gradient(180deg, #FFE4F1 0%, #FFF5FA 100%) !important;
-    color: #E84A8A !important;
-    border-top: 3px solid #FF77AE !important;
-    border-radius: 12px !important;
-    box-shadow: none !important;
-}
-
-/* =========================================================
-   🎨 パーソナルカラー診断ポップアップ用グリッド調整
-   ========================================================= */
+/* パーソナルカラー診断ポップアップ用グリッド調整 */
 div[data-testid="stDialog"] [data-testid="stHorizontalBlock"] {
     display: grid !important;
     grid-template-columns: repeat(5, 1fr) !important;
@@ -423,20 +422,16 @@ if "article_views" not in st.session_state: st.session_state.article_views = 0
 if "streak_days" not in st.session_state: st.session_state.streak_days = 0
 if "last_quiz_completed_date" not in st.session_state: st.session_state.last_quiz_completed_date = None
 
+# 今日のクイズ進捗もSessionState＋Supabaseで永久保存
+if "daily_quiz_date" not in st.session_state: st.session_state.daily_quiz_date = ""
+if "daily_quiz_idx" not in st.session_state: st.session_state.daily_quiz_idx = 0
+if "daily_quiz_score" not in st.session_state: st.session_state.daily_quiz_score = 0
+
 JST = timezone(timedelta(hours=+9), 'JST')
 today_jst_str = datetime.now(JST).strftime("%Y-%m-%d")
 
-if "uid" not in st.query_params:
-    st.query_params["uid"] = str(uuid.uuid4())[:8]
-device_uid = st.query_params["uid"]
-
-if st.query_params.get("q_date") != today_jst_str:
-    st.query_params["q_date"] = today_jst_str
-    st.query_params["q_idx"] = "0"
-    st.query_params["q_score"] = "0"
-
 # =========================================================
-# 💾 メアド不要の自動保存・自動復元関数（Supabase連携）
+# 💾 メアド不要の自動保存・自動復元関数（Supabase完全同期）
 # =========================================================
 def load_user_data(uid):
     if not supabase:
@@ -453,6 +448,21 @@ def load_user_data(uid):
             st.session_state.last_quiz_completed_date = data.get("last_quiz_completed_date")
             st.session_state.color_type = data.get("color_type")
             st.session_state.skin_condition = data.get("skin_condition")
+
+            # 保存されていた今日のクイズ進捗を復元（日付が変わっていたらリセット）
+            saved_q_date = data.get("daily_quiz_date") or ""
+            if saved_q_date == today_jst_str:
+                st.session_state.daily_quiz_date = today_jst_str
+                st.session_state.daily_quiz_idx = data.get("daily_quiz_idx") or 0
+                st.session_state.daily_quiz_score = data.get("daily_quiz_score") or 0
+            else:
+                st.session_state.daily_quiz_date = today_jst_str
+                st.session_state.daily_quiz_idx = 0
+                st.session_state.daily_quiz_score = 0
+        else:
+            st.session_state.daily_quiz_date = today_jst_str
+            st.session_state.daily_quiz_idx = 0
+            st.session_state.daily_quiz_score = 0
     except Exception:
         pass
 
@@ -469,15 +479,39 @@ def save_user_data(uid):
             "article_views": st.session_state.article_views,
             "last_quiz_completed_date": st.session_state.last_quiz_completed_date,
             "color_type": st.session_state.color_type,
-            "skin_condition": st.session_state.skin_condition
+            "skin_condition": st.session_state.skin_condition,
+            "daily_quiz_date": st.session_state.daily_quiz_date,
+            "daily_quiz_idx": st.session_state.daily_quiz_idx,
+            "daily_quiz_score": st.session_state.daily_quiz_score
         }
         supabase.table("user_data").upsert(payload).execute()
     except Exception:
-        pass
+        # 万が一Supabaseに daily_quiz_* カラムがまだない場合でも基本データは確実に保存するフォールバック
+        try:
+            fallback_payload = {
+                "uid": uid,
+                "cosmetic_items": st.session_state.cosmetic_items,
+                "streak_days": st.session_state.streak_days,
+                "quiz_total_answered": st.session_state.quiz_total_answered,
+                "quiz_total_correct": st.session_state.quiz_total_correct,
+                "article_views": st.session_state.article_views,
+                "last_quiz_completed_date": st.session_state.last_quiz_completed_date,
+                "color_type": st.session_state.color_type,
+                "skin_condition": st.session_state.skin_condition
+            }
+            supabase.table("user_data").upsert(fallback_payload).execute()
+        except Exception:
+            pass
 
-if "data_loaded" not in st.session_state:
+if st.session_state.get("loaded_uid") != device_uid:
     load_user_data(device_uid)
-    st.session_state.data_loaded = True
+    st.session_state.loaded_uid = device_uid
+
+# 日付跨ぎチェック
+if st.session_state.daily_quiz_date != today_jst_str:
+    st.session_state.daily_quiz_date = today_jst_str
+    st.session_state.daily_quiz_idx = 0
+    st.session_state.daily_quiz_score = 0
 
 CATEGORIES = ['下地', 'コンシーラー', 'ファンデーション', 'パウダー', 'チーク', 'ハイライト', 'アイブロウ', '眉マスカラ', 'アイシャドウ', 'マスカラ', 'アイライナー', 'リップ', 'ノーズシャドウ', 'その他']
 COLOR_TONES = ["赤系", "ピンク系", "オレンジ系", "コーラル系", "ベージュ系", "ブラウン系", "その他"]
@@ -672,8 +706,8 @@ elif st.session_state.current_tab == "📖 学ぶ":
         sample_count = min(10, len(all_quizzes))
         daily_quizzes = rng.sample(all_quizzes, sample_count)
 
-        idx = int(st.query_params.get("q_idx", "0"))
-        current_score = int(st.query_params.get("q_score", "0"))
+        idx = st.session_state.daily_quiz_idx
+        current_score = st.session_state.daily_quiz_score
 
         if "user_answer" not in st.session_state:
             st.session_state.user_answer = None
@@ -702,13 +736,12 @@ elif st.session_state.current_tab == "📖 学ぶ":
 
                     if st.button("次の問題へ ➡️", key=f"next_{today_jst_str}_{idx}"):
                         st.session_state.quiz_total_answered += 1
-                        new_score = current_score
                         if is_correct:
                             st.session_state.quiz_total_correct += 1
-                            new_score += 1
+                            st.session_state.daily_quiz_score += 1
 
-                        st.query_params["q_idx"] = str(idx + 1)
-                        st.query_params["q_score"] = str(new_score)
+                        st.session_state.daily_quiz_idx += 1
+                        st.session_state.daily_quiz_date = today_jst_str
                         st.session_state.user_answer = None
                         save_user_data(device_uid)
                         st.rerun()

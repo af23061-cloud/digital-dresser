@@ -35,7 +35,6 @@ st.set_page_config(
 # =========================================================
 # 📱 スマホ本体（LocalStorage）にIDを永久保存・自動復元する仕組み
 # =========================================================
-# URLにuidがない場合、スマホ本体(localStorage)から保存済みIDを探し、なければ新規発行して保存
 url_uid = st.query_params.get("uid", "")
 new_generated_uid = str(uuid.uuid4())[:8]
 
@@ -54,13 +53,11 @@ components.html(f"""
     }}
 
     if (urlUid && urlUid.length >= 4) {{
-        // URLにuidがある場合はスマホ本体にも記憶させる
         if (savedUid !== urlUid) {{
             try {{ window.parent.localStorage.setItem(STORAGE_KEY, urlUid); }} catch (e) {{}}
             try {{ localStorage.setItem(STORAGE_KEY, urlUid); }} catch (e) {{}}
         }}
     }} else {{
-        // ホーム画面起動などでURLにuidがない場合、スマホ本体のIDを復元（なければ新規発行）
         let targetUid = (savedUid && savedUid.length >= 4) ? savedUid : "{new_generated_uid}";
         try {{ window.parent.localStorage.setItem(STORAGE_KEY, targetUid); }} catch (e) {{}}
         try {{ localStorage.setItem(STORAGE_KEY, targetUid); }} catch (e) {{}}
@@ -73,7 +70,6 @@ components.html(f"""
 </script>
 """, height=0, width=0)
 
-# URLにuidがまだ付与されていない初回リダイレクト待機中は読み込み表示にしてデータ上書きを防ぐ
 if not url_uid:
     st.markdown("<div style='text-align:center; padding-top:120px; color:#8A6B94; font-weight:bold;'>✨ データを読み込んでいます...</div>", unsafe_allow_html=True)
     st.stop()
@@ -114,14 +110,15 @@ def render_yumekawa_header(badge_text: str, title_html: str, subtitle_text: str,
     st.markdown(header_html, unsafe_allow_html=True)
 
 # =========================================================
-# 🎨 ゆめかわCSSカスタマイズ（PC・スマホ共通）
+# 🎨 ゆめかわCSSカスタマイズ（立体ボタン沈み込み＆全テキスト装飾）
 # =========================================================
 st.markdown("""
 <style>
-@import url('https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700;800;900&display=swap');
 
 html, body, [class*="css"] {
     font-family: 'M PLUS Rounded 1c', 'Hiragino Maru Gothic ProN', sans-serif !important;
+    color: #5C4366;
 }
 
 .stApp {
@@ -150,8 +147,8 @@ footer {
     padding: 20px 18px;
     min-height: 162px;
     margin-bottom: 16px;
-    border: 2px solid rgba(255, 255, 255, 0.85);
-    box-shadow: 0 8px 24px rgba(196, 145, 215, 0.22);
+    border: 2px solid rgba(255, 255, 255, 0.9);
+    box-shadow: 0 8px 24px rgba(196, 145, 215, 0.24);
     overflow: hidden;
     display: flex;
     align-items: center;
@@ -164,15 +161,20 @@ footer {
 }
 
 .yk-header-badge {
-    font-size: 13px;
-    font-weight: 700;
-    color: #6B537A;
-    margin-bottom: 2px;
+    display: inline-block;
+    background: rgba(255, 255, 255, 0.85);
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 800;
+    color: #8E5CA8;
+    margin-bottom: 5px;
+    box-shadow: 0 2px 6px rgba(185, 135, 214, 0.2);
 }
 
 .yk-header-title {
     font-size: 24px;
-    font-weight: 800;
+    font-weight: 900;
     color: #FFFFFF;
     line-height: 1.25;
     letter-spacing: 0.02em;
@@ -197,21 +199,21 @@ footer {
 
 .yk-header-sub {
     font-size: 12px;
-    font-weight: 700;
-    color: #5C4968;
+    font-weight: 800;
+    color: #6B507A;
     line-height: 1.4;
 }
 
 .yk-header-chip {
     display: inline-block;
     margin-top: 8px;
-    background: rgba(255, 255, 255, 0.85);
-    color: #7D5A94;
+    background: rgba(255, 255, 255, 0.9);
+    color: #8A5CA3;
     font-size: 11px;
-    font-weight: 700;
+    font-weight: 800;
     padding: 3px 10px;
     border-radius: 999px;
-    border: 1px solid rgba(214, 174, 235, 0.6);
+    border: 1.5px solid rgba(214, 174, 235, 0.7);
 }
 
 .yk-header-char {
@@ -229,7 +231,7 @@ footer {
 .yk-sparkle {
     position: absolute;
     color: #FFFFFF;
-    opacity: 0.85;
+    opacity: 0.9;
     pointer-events: none;
     z-index: 1;
 }
@@ -237,74 +239,254 @@ footer {
 .yk-sparkle.s2 { bottom: 16px; left: 42%; font-size: 12px; color: #FFF5B8; }
 .yk-sparkle.s3 { top: 22px; right: 38%; font-size: 14px; color: #FFF5B8; }
 
-/* カード・ボタン・入力フォーム */
+/* 🎀 ゆめかわテキスト装飾パーツ */
+.yk-section-title {
+    font-size: 16.5px;
+    font-weight: 900;
+    color: #7D4E8F;
+    letter-spacing: 0.03em;
+    margin: 8px 0 10px 2px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    text-shadow: 0 2px 6px rgba(225, 165, 225, 0.35);
+}
+
+.yk-card-title {
+    font-size: 16px;
+    font-weight: 900;
+    color: #D94E8A;
+    margin-bottom: 4px;
+    letter-spacing: 0.02em;
+}
+
+.yk-card-desc {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #7A5C85;
+    margin-bottom: 10px;
+    line-height: 1.45;
+}
+
+.yk-hint-box {
+    background: linear-gradient(135deg, #FFF7FC 0%, #F6ECFF 100%);
+    border: 2px solid #F3C6E4;
+    border-radius: 20px;
+    padding: 12px 16px;
+    margin: 10px 0 14px 0;
+    box-shadow: 0 5px 14px rgba(220, 160, 215, 0.18);
+}
+.yk-hint-label {
+    font-size: 13px;
+    font-weight: 900;
+    color: #E04F8B;
+    margin-bottom: 3px;
+}
+.yk-hint-text {
+    font-size: 13px;
+    font-weight: 700;
+    color: #634770;
+}
+
+/* 🔥 リボン風・継続学習バナー */
+.yk-streak-banner {
+    position: relative;
+    background: linear-gradient(90deg, #FFE4F2 0%, #F1E2FF 50%, #FFE4F2 100%);
+    border: 2px solid #FFFFFF;
+    outline: 2px solid #F2BBE0;
+    border-radius: 999px;
+    padding: 10px 18px;
+    text-align: center;
+    font-weight: 900;
+    font-size: 15px;
+    color: #724982;
+    margin: 4px 4px 16px 4px;
+    box-shadow: 0 6px 16px rgba(215, 150, 215, 0.28);
+    letter-spacing: 0.03em;
+}
+.yk-streak-banner .days-highlight {
+    display: inline-block;
+    background: #FFFFFF;
+    color: #FF4D94;
+    padding: 1px 12px;
+    border-radius: 999px;
+    margin-left: 4px;
+    font-size: 16.5px;
+    box-shadow: 0 2px 6px rgba(255, 94, 153, 0.25);
+}
+
+/* 📊 マイデータ用パステルバッジグリッド */
+.yk-stats-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    margin-top: 8px;
+}
+.yk-stat-pill {
+    border-radius: 18px;
+    padding: 10px 12px;
+    text-align: center;
+    border: 2px solid #FFFFFF;
+    box-shadow: 0 4px 12px rgba(195, 150, 210, 0.18);
+}
+.yk-stat-pill.pink { background: linear-gradient(135deg, #FFE8F3 0%, #FFD6EA 100%); }
+.yk-stat-pill.purple { background: linear-gradient(135deg, #F2E8FF 0%, #E4D2FF 100%); }
+.yk-stat-pill.peach { background: linear-gradient(135deg, #FFF0E5 0%, #FFE0CC 100%); }
+.yk-stat-pill.mint { background: linear-gradient(135deg, #E6F9F5 0%, #D1F2EB 100%); }
+.yk-stat-pill.gold {
+    grid-column: span 2;
+    background: linear-gradient(135deg, #FFF8E1 0%, #FFE8EC 100%);
+}
+.yk-stat-label {
+    font-size: 11.5px;
+    font-weight: 800;
+    color: #6B5278;
+    margin-bottom: 2px;
+}
+.yk-stat-val {
+    font-size: 20px;
+    font-weight: 900;
+    color: #FF4D94;
+    text-shadow: 1px 1px 0 #FFFFFF;
+}
+.yk-stat-pill.purple .yk-stat-val { color: #8A4FFF; }
+.yk-stat-pill.peach .yk-stat-val { color: #F26B3A; }
+.yk-stat-pill.mint .yk-stat-val { color: #26A69A; }
+
+/* クイズ問題文＆進捗チップ */
+.yk-quiz-chip {
+    display: inline-block;
+    background: linear-gradient(90deg, #F5E6FF 0%, #FFE6F3 100%);
+    color: #825096;
+    font-size: 11.5px;
+    font-weight: 800;
+    padding: 4px 12px;
+    border-radius: 999px;
+    border: 1px solid #EBC7EA;
+    margin-bottom: 8px;
+}
+.yk-quiz-q {
+    font-size: 16.5px;
+    font-weight: 900;
+    color: #573B63;
+    line-height: 1.5;
+    margin: 6px 0 14px 0;
+}
+
+/* カードコンテナ */
 div[data-testid="stVerticalBlockBorderWrapper"] {
-    background: rgba(255, 255, 255, 0.88) !important;
-    border-radius: 20px !important;
-    border: 1.5px solid #F3D9EE !important;
-    box-shadow: 0 6px 18px rgba(212, 165, 215, 0.14) !important;
-    padding: 14px 16px !important;
+    background: rgba(255, 255, 255, 0.9) !important;
+    border-radius: 22px !important;
+    border: 2px solid #F5D8F0 !important;
+    box-shadow: 0 6px 18px rgba(212, 165, 215, 0.16) !important;
+    padding: 15px 16px !important;
 }
 
+/* =========================================================
+   🔘 立体ボタン＆タップ時の沈み込みアニメーション（:active）
+   ========================================================= */
 .stButton > button {
+    position: relative !important;
     border-radius: 999px !important;
-    border: 1.5px solid #F5C2DC !important;
-    background: linear-gradient(135deg, #FFFFFF 0%, #FFF0F7 100%) !important;
-    color: #7A4B78 !important;
-    font-weight: 700 !important;
-    padding: 0.45rem 1.1rem !important;
-    box-shadow: 0 3px 10px rgba(235, 155, 198, 0.22) !important;
-    transition: all 0.18s ease !important;
-}
-.stButton > button:hover {
-    border-color: #FF85B3 !important;
-    background: linear-gradient(135deg, #FFF2F8 0%, #FFE0EF 100%) !important;
-    color: #D94884 !important;
-    transform: translateY(-1px);
+    border: 2px solid #FFFFFF !important;
+    outline: 1.5px solid #F2B8D8 !important;
+    background: linear-gradient(180deg, #FFFFFF 0%, #FFE8F4 100%) !important;
+    color: #824A80 !important;
+    font-weight: 800 !important;
+    padding: 0.5rem 1.2rem !important;
+    margin-bottom: 5px !important;
+    box-shadow:
+        0 4px 0 #E8A6CA,
+        0 7px 14px rgba(225, 145, 190, 0.32),
+        inset 0 2px 3px rgba(255, 255, 255, 0.95) !important;
+    transition: transform 0.08s cubic-bezier(0.2, 0.8, 0.4, 1),
+                box-shadow 0.08s cubic-bezier(0.2, 0.8, 0.4, 1),
+                background 0.12s ease !important;
+    cursor: pointer !important;
+    user-select: none !important;
+    -webkit-tap-highlight-color: transparent !important;
 }
 
+.stButton > button:hover {
+    background: linear-gradient(180deg, #FFF7FB 0%, #FFD9EC 100%) !important;
+    color: #D94182 !important;
+    transform: translateY(-1px) !important;
+    box-shadow:
+        0 5px 0 #E494C0,
+        0 9px 16px rgba(225, 145, 190, 0.38),
+        inset 0 2px 3px rgba(255, 255, 255, 1) !important;
+}
+
+/* 👆 押した瞬間（タップ・クリック）にぐっと沈み込む視覚フィードバック */
+.stButton > button:active,
+.stButton > button:focus:active {
+    transform: translateY(4px) scale(0.985) !important;
+    background: linear-gradient(180deg, #FFD6EA 0%, #FFC2E0 100%) !important;
+    color: #B82E6B !important;
+    box-shadow:
+        0 0px 0 #E8A6CA,
+        0 2px 5px rgba(225, 145, 190, 0.25),
+        inset 0 2px 5px rgba(195, 110, 155, 0.35) !important;
+}
+
+/* プライマリ立体ピンクボタン（登録する・メインアクション用） */
 .stButton > button[kind="primary"] {
     width: 100% !important;
-    background: linear-gradient(135deg, #FF9EC4 0%, #FF77AE 100%) !important;
+    background: linear-gradient(180deg, #FFA8CC 0%, #FF6FA8 100%) !important;
     border: 2px solid #FFFFFF !important;
+    outline: 1.5px solid #FF7EB3 !important;
     color: #FFFFFF !important;
     font-size: 16px !important;
-    padding: 0.6rem 1.2rem !important;
-    box-shadow: 0 6px 16px rgba(255, 119, 174, 0.38) !important;
+    font-weight: 900 !important;
+    text-shadow: 0 1px 3px rgba(205, 55, 115, 0.45) !important;
+    padding: 0.62rem 1.3rem !important;
+    box-shadow:
+        0 5px 0 #DB4886,
+        0 9px 18px rgba(255, 105, 165, 0.42),
+        inset 0 2px 4px rgba(255, 255, 255, 0.75) !important;
 }
+
 .stButton > button[kind="primary"]:hover {
-    background: linear-gradient(135deg, #FF8AB8 0%, #FF61A0 100%) !important;
+    background: linear-gradient(180deg, #FF99C3 0%, #FF5C9D 100%) !important;
     color: #FFFFFF !important;
+    transform: translateY(-1px) !important;
+    box-shadow:
+        0 6px 0 #D13D7B,
+        0 11px 20px rgba(255, 105, 165, 0.48),
+        inset 0 2px 4px rgba(255, 255, 255, 0.85) !important;
+}
+
+.stButton > button[kind="primary"]:active,
+.stButton > button[kind="primary"]:focus:active {
+    transform: translateY(5px) scale(0.985) !important;
+    background: linear-gradient(180deg, #F55B9A 0%, #E04383 100%) !important;
+    box-shadow:
+        0 0px 0 #DB4886,
+        0 2px 6px rgba(255, 105, 165, 0.3),
+        inset 0 3px 6px rgba(165, 35, 85, 0.4) !important;
+}
+
+/* 入力フォームのラベル・枠装飾 */
+div[data-testid="stWidgetLabel"] label p {
+    font-weight: 800 !important;
+    color: #784B8A !important;
+    font-size: 13.5px !important;
 }
 
 div[data-baseweb="input"] > div,
 div[data-baseweb="select"] > div {
-    border-radius: 14px !important;
-    border: 1.5px solid #EAD1EC !important;
+    border-radius: 15px !important;
+    border: 2px solid #EBD0EE !important;
     background-color: #FFFFFF !important;
+    box-shadow: inset 0 2px 4px rgba(215, 175, 220, 0.14) !important;
 }
 
 div[data-testid="stAlert"] {
     border-radius: 18px !important;
-    border: 1.5px solid #F2D5EE !important;
-    background: rgba(255, 255, 255, 0.85) !important;
+    border: 2px solid #F2D5EE !important;
+    background: rgba(255, 255, 255, 0.92) !important;
     color: #5C4366 !important;
-}
-
-.yk-streak-banner {
-    background: linear-gradient(90deg, #FFF5FA 0%, #F7ECFF 50%, #FFF5FA 100%);
-    border: 1.5px solid #F4C8E4;
-    border-radius: 999px;
-    padding: 9px 16px;
-    text-align: center;
-    font-weight: 800;
-    font-size: 14.5px;
-    color: #6B4978;
-    margin-bottom: 14px;
-    box-shadow: 0 4px 12px rgba(215, 165, 220, 0.16);
-}
-.yk-streak-banner span {
-    color: #FF5E99;
+    font-weight: 700 !important;
 }
 
 /* 画面下部に常時固定される4タブ（スマホでも絶対横4列固定） */
@@ -319,7 +501,7 @@ div[data-testid="stMarkdown"]:has(#yk-bottom-nav-anchor) ~ div[data-testid="stHo
     background: rgba(255, 255, 255, 0.98) !important;
     backdrop-filter: blur(12px) !important;
     border-top: 2px solid #F5D5EC !important;
-    border-radius: 20px 20px 0 0 !important;
+    border-radius: 22px 22px 0 0 !important;
     box-shadow: 0 -4px 20px rgba(190, 140, 205, 0.25) !important;
     padding: 6px 6px 8px 6px !important;
     z-index: 999999 !important;
@@ -344,15 +526,24 @@ div[data-testid="stMarkdown"]:has(#yk-bottom-nav-anchor) ~ div[data-testid="stHo
     width: 100% !important;
     min-height: 48px !important;
     padding: 4px 1px !important;
-    border-radius: 12px !important;
+    margin-bottom: 0 !important;
+    border-radius: 14px !important;
     border: none !important;
+    outline: none !important;
     background: transparent !important;
     box-shadow: none !important;
+    text-shadow: none !important;
     font-size: 10.5px !important;
-    font-weight: 700 !important;
+    font-weight: 800 !important;
     line-height: 1.25 !important;
     white-space: pre-line !important;
     color: #8A7694 !important;
+}
+
+div[data-testid="stElementContainer"]:has(#yk-bottom-nav-anchor) + div[data-testid="stHorizontalBlock"] button:active,
+div[data-testid="stMarkdown"]:has(#yk-bottom-nav-anchor) ~ div[data-testid="stHorizontalBlock"]:last-of-type button:active {
+    transform: scale(0.93) !important;
+    background: #FFF0F7 !important;
 }
 
 div[data-testid="stElementContainer"]:has(#yk-bottom-nav-anchor) + div[data-testid="stHorizontalBlock"] button p,
@@ -368,7 +559,7 @@ div[data-testid="stMarkdown"]:has(#yk-bottom-nav-anchor) ~ div[data-testid="stHo
     background: linear-gradient(180deg, #FFE4F1 0%, #FFF5FA 100%) !important;
     color: #E84A8A !important;
     border-top: 3px solid #FF77AE !important;
-    border-radius: 12px !important;
+    border-radius: 14px !important;
     box-shadow: none !important;
 }
 
@@ -387,6 +578,7 @@ div[data-testid="stDialog"] [data-testid="stHorizontalBlock"] button {
     font-size: 10px !important;
     min-height: 24px !important;
     width: 100% !important;
+    box-shadow: 0 2px 0 #E8A6CA !important;
 }
 div[data-testid="stDialog"] button[aria-label="Close"] {
     position: absolute !important;
@@ -396,6 +588,8 @@ div[data-testid="stDialog"] button[aria-label="Close"] {
     height: 32px !important;
     min-height: 32px !important;
     padding: 0 !important;
+    box-shadow: none !important;
+    outline: none !important;
     z-index: 999 !important;
 }
 div[data-testid="stDialog"] [data-testid="stDialogHeader"],
@@ -422,7 +616,6 @@ if "article_views" not in st.session_state: st.session_state.article_views = 0
 if "streak_days" not in st.session_state: st.session_state.streak_days = 0
 if "last_quiz_completed_date" not in st.session_state: st.session_state.last_quiz_completed_date = None
 
-# 今日のクイズ進捗もSessionState＋Supabaseで永久保存
 if "daily_quiz_date" not in st.session_state: st.session_state.daily_quiz_date = ""
 if "daily_quiz_idx" not in st.session_state: st.session_state.daily_quiz_idx = 0
 if "daily_quiz_score" not in st.session_state: st.session_state.daily_quiz_score = 0
@@ -449,7 +642,6 @@ def load_user_data(uid):
             st.session_state.color_type = data.get("color_type")
             st.session_state.skin_condition = data.get("skin_condition")
 
-            # 保存されていた今日のクイズ進捗を復元（日付が変わっていたらリセット）
             saved_q_date = data.get("daily_quiz_date") or ""
             if saved_q_date == today_jst_str:
                 st.session_state.daily_quiz_date = today_jst_str
@@ -486,7 +678,6 @@ def save_user_data(uid):
         }
         supabase.table("user_data").upsert(payload).execute()
     except Exception:
-        # 万が一Supabaseに daily_quiz_* カラムがまだない場合でも基本データは確実に保存するフォールバック
         try:
             fallback_payload = {
                 "uid": uid,
@@ -507,7 +698,6 @@ if st.session_state.get("loaded_uid") != device_uid:
     load_user_data(device_uid)
     st.session_state.loaded_uid = device_uid
 
-# 日付跨ぎチェック
 if st.session_state.daily_quiz_date != today_jst_str:
     st.session_state.daily_quiz_date = today_jst_str
     st.session_state.daily_quiz_idx = 0
@@ -592,26 +782,44 @@ if st.session_state.current_tab == "🏠 ホーム":
     )
 
     with st.container(border=True):
-        st.markdown("#### 🛍️ コスメを登録")
-        st.caption("持っているコスメを登録して管理しましょう")
-        if st.button("今すぐ登録する ➡️"):
+        st.markdown(
+            '<div class="yk-card-title">🛍️ コスメを登録</div>'
+            '<div class="yk-card-desc">持っているコスメを登録して管理しましょう ✨</div>',
+            unsafe_allow_html=True
+        )
+        if st.button("今すぐ登録する ➡️", type="primary"):
             st.session_state.current_tab = "📝 登録する"
             st.rerun()
 
-    st.info("💰 **今日のヒント**\n\n衝動買いの前に、まず手持ちをチェック！")
+    st.markdown(
+        '<div class="yk-hint-box">'
+        '<div class="yk-hint-label">💰 今日のヒント</div>'
+        '<div class="yk-hint-text">衝動買いの前に、まず手持ちをチェック！✨</div>'
+        '</div>',
+        unsafe_allow_html=True
+    )
 
-    st.markdown("##### 🎀 登録済みのコスメ")
+    st.markdown('<div class="yk-section-title">🎀 登録済みのコスメ</div>', unsafe_allow_html=True)
     if st.session_state.cosmetic_items:
         cols_item = st.columns(min(len(st.session_state.cosmetic_items), 3))
         for idx, item in enumerate(st.session_state.cosmetic_items[-3:]):
             with cols_item[idx]:
                 with st.container(border=True):
-                    st.caption(item["brand"] if item["brand"] else "ブランド未設定")
-                    st.markdown(f"**{item['name']}**")
-                    st.caption(f"🎨 {item['tone']}")
+                    brand_txt = item["brand"] if item["brand"] else "ブランド未設定"
+                    st.markdown(
+                        f'<div style="font-size:11px; font-weight:800; color:#9C6EB3;">{brand_txt}</div>'
+                        f'<div style="font-size:14px; font-weight:900; color:#D94E8A; margin:2px 0;">{item["name"]}</div>'
+                        f'<div style="font-size:11.5px; font-weight:800; color:#7A5C85;">🎨 {item["tone"]}</div>',
+                        unsafe_allow_html=True
+                    )
     else:
         with st.container(border=True):
-            st.caption("まだ登録されたコスメはありません。「登録する」タブから追加してみましょう！✨")
+            st.markdown(
+                '<div style="font-size:12.5px; font-weight:700; color:#8A6B94; text-align:center;">'
+                'まだ登録されたコスメはありません。「登録する」タブから追加してみましょう！✨'
+                '</div>',
+                unsafe_allow_html=True
+            )
 
 # =========================================================
 # 📝 登録する画面
@@ -625,7 +833,7 @@ elif st.session_state.current_tab == "📝 登録する":
     )
 
     with st.container(border=True):
-        st.markdown("##### 📝 コスメ情報の入力")
+        st.markdown('<div class="yk-card-title">📝 コスメ情報の入力</div>', unsafe_allow_html=True)
 
         in_name = st.text_input("商品名 *", placeholder="例：ジューシーラスティングティント")
         in_brand = st.text_input("ブランド", placeholder="例：rom&nd")
@@ -659,7 +867,7 @@ elif st.session_state.current_tab == "📖 学ぶ":
     )
 
     st.markdown(
-        f'<div class="yk-streak-banner">🔥 継続学習 <span>{st.session_state.streak_days}日目！</span></div>',
+        f'<div class="yk-streak-banner">🔥 継続学習 <span class="days-highlight">{st.session_state.streak_days}日目！</span></div>',
         unsafe_allow_html=True
     )
 
@@ -672,7 +880,7 @@ elif st.session_state.current_tab == "📖 学ぶ":
             st.toast("閲覧数をカウントしました！")
             st.rerun()
 
-    st.markdown("##### 📖 教科書で学ぶ")
+    st.markdown('<div class="yk-section-title">📖 教科書で学ぶ</div>', unsafe_allow_html=True)
     articles = [
         ("🌸 イエベとブルベ", "約1分"),
         ("💧 肌質の違い", "約2分"),
@@ -682,15 +890,18 @@ elif st.session_state.current_tab == "📖 学ぶ":
     ]
     for title, duration in articles:
         with st.container(border=True):
-            col1, col2 = st.columns([4, 1])
+            col1, col2 = st.columns([3.5, 1.3])
             with col1:
-                st.markdown(f"**{title}**")
+                st.markdown(
+                    f'<div style="font-size:15px; font-weight:900; color:#6B467A; padding-top:6px;">{title}</div>',
+                    unsafe_allow_html=True
+                )
             with col2:
                 if st.button("読む", key=f"read_{title}"):
                     open_article_modal(title)
 
     st.write("")
-    st.markdown("##### 🏆 理解度チェッククイズ（1日10問・毎日24時更新）")
+    st.markdown('<div class="yk-section-title">🏆 理解度チェッククイズ（1日10問・毎日24時更新）</div>', unsafe_allow_html=True)
 
     try:
         with open("quizzes.json", "r", encoding="utf-8") as f:
@@ -716,8 +927,11 @@ elif st.session_state.current_tab == "📖 学ぶ":
             if idx < len(daily_quizzes):
                 q = daily_quizzes[idx]
                 st.progress((idx + 1) / len(daily_quizzes))
-                st.caption(f"📅 {today_jst_str} のチャレンジ ｜ 第 {idx + 1} 問 / 全 {len(daily_quizzes)} 問")
-                st.subheader(q["question"])
+                st.markdown(
+                    f'<div class="yk-quiz-chip">📅 {today_jst_str} のチャレンジ ｜ 第 {idx + 1} 問 / 全 {len(daily_quizzes)} 問</div>'
+                    f'<div class="yk-quiz-q">{q["question"]}</div>',
+                    unsafe_allow_html=True
+                )
 
                 for i, option in enumerate(q["options"]):
                     if st.button(option, key=f"q_{today_jst_str}_{idx}_opt_{i}"):
@@ -734,7 +948,7 @@ elif st.session_state.current_tab == "📖 学ぶ":
 
                     st.info(f"💡 解説: {q['explanation']}\n\n📚 参考：日本化粧品検定協会 公式テキスト / 日本パーソナルカラー協会")
 
-                    if st.button("次の問題へ ➡️", key=f"next_{today_jst_str}_{idx}"):
+                    if st.button("次の問題へ ➡️", key=f"next_{today_jst_str}_{idx}", type="primary"):
                         st.session_state.quiz_total_answered += 1
                         if is_correct:
                             st.session_state.quiz_total_correct += 1
@@ -773,15 +987,17 @@ elif st.session_state.current_tab == "👤 マイページ":
         accuracy = 0
 
     with st.container(border=True):
-        st.markdown("📊 **マイデータ**")
-        c1, c2 = st.columns(2)
-        with c1:
-            st.metric("登録コスメ数", f"{len(st.session_state.cosmetic_items)} 個")
-            st.metric("クイズ回答数", f"{st.session_state.quiz_total_answered} 回")
-        with c2:
-            st.metric("学習閲覧数", f"{st.session_state.article_views} 回")
-            st.metric("クイズ正解率", f"{accuracy} %")
-            st.metric("継続学習日数", f"{st.session_state.streak_days} 日")
+        st.markdown(
+            f'<div class="yk-card-title">📊 マイデータ</div>'
+            f'<div class="yk-stats-grid">'
+            f'<div class="yk-stat-pill pink"><div class="yk-stat-label">💄 登録コスメ数</div><div class="yk-stat-val">{len(st.session_state.cosmetic_items)} 個</div></div>'
+            f'<div class="yk-stat-pill purple"><div class="yk-stat-label">📖 学習閲覧数</div><div class="yk-stat-val">{st.session_state.article_views} 回</div></div>'
+            f'<div class="yk-stat-pill peach"><div class="yk-stat-label">✍️ クイズ回答数</div><div class="yk-stat-val">{st.session_state.quiz_total_answered} 回</div></div>'
+            f'<div class="yk-stat-pill mint"><div class="yk-stat-label">🎯 クイズ正解率</div><div class="yk-stat-val">{accuracy} %</div></div>'
+            f'<div class="yk-stat-pill gold"><div class="yk-stat-label">🔥 継続学習日数</div><div class="yk-stat-val">{st.session_state.streak_days} 日</div></div>'
+            f'</div>',
+            unsafe_allow_html=True
+        )
 
     # 🌸 パーソナルカラー診断ダイアログ
     @st.dialog("🌸 パーソナルカラー診断（カラータイル方式）")
@@ -861,7 +1077,7 @@ elif st.session_state.current_tab == "👤 マイページ":
 
             st.write("")
 
-            if st.button("診断結果を見る", key="btn_submit_color_diag"):
+            if st.button("診断結果を見る", key="btn_submit_color_diag", type="primary"):
                 ye_score = 0
                 bl_score = 0
 
@@ -900,7 +1116,7 @@ elif st.session_state.current_tab == "👤 マイページ":
         s9 = st.radio("9. スキンケアで塗るならどんな使い心地が好き？", ["しっとり・もっちり", "さっぱり・ベタつかない"], key="skin_s9")
         s10 = st.radio("10. 肌があれたりカサついたりしやすい？", ["あれることが多い", "時々あれる", "ほとんどあれない"], key="skin_s10")
 
-        if st.button("肌質判定を見る", key="btn_submit_skin_diag"):
+        if st.button("肌質判定を見る", key="btn_submit_skin_diag", type="primary"):
             if "すごく感じる" in s1 and "カサつきやすい" in s3:
                 st.session_state.skin_condition = "乾燥肌"
             elif "すごく気になる" in s2 and "ベタつきやすい" in s3:
@@ -915,25 +1131,31 @@ elif st.session_state.current_tab == "👤 マイページ":
 
     # 1. パーソナルカラー診断カード
     with st.container(border=True):
-        st.markdown("🌸 **パーソナルカラー診断（カラータイル判定）**")
+        st.markdown('<div class="yk-card-title">🌸 パーソナルカラー診断（カラータイル判定）</div>', unsafe_allow_html=True)
         if st.session_state.color_type is None:
-            st.caption("まだ診断を受けていません。カラーパレットを選択して判定します。")
+            st.markdown('<div class="yk-card-desc">まだ診断を受けていません。カラーパレットを選択して判定します。</div>', unsafe_allow_html=True)
             if st.button("診断を受ける", key="btn_start_color_first"):
                 open_color_diag()
         else:
-            st.write(f"**現在の設定：** {st.session_state.color_type}")
+            st.markdown(
+                f'<div class="yk-card-desc">現在の設定：<span style="color:#FF4D94; font-weight:900;">{st.session_state.color_type}</span></div>',
+                unsafe_allow_html=True
+            )
             if st.button("再診断する", key="btn_re_color_diag"):
                 open_color_diag()
 
     # 2. 肌質診断カード
     with st.container(border=True):
-        st.markdown("🧴 **肌質診断**")
+        st.markdown('<div class="yk-card-title">🧴 肌質診断</div>', unsafe_allow_html=True)
         if st.session_state.skin_condition is None:
-            st.caption("まだ肌質診断を受けていません。水分・油分バランスを測定します。")
+            st.markdown('<div class="yk-card-desc">まだ肌質診断を受けていません。水分・油分バランスを測定します。</div>', unsafe_allow_html=True)
             if st.button("肌質診断を受ける", key="btn_start_skin_first"):
                 open_skin_diag()
         else:
-            st.write(f"**現在の設定：** {st.session_state.skin_condition}")
+            st.markdown(
+                f'<div class="yk-card-desc">現在の設定：<span style="color:#8A4FFF; font-weight:900;">{st.session_state.skin_condition}</span></div>',
+                unsafe_allow_html=True
+            )
             if st.button("再診断する", key="btn_re_skin_diag"):
                 open_skin_diag()
 

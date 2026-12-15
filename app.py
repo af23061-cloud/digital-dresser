@@ -27,7 +27,8 @@ supabase = init_supabase()
 # ⚙️ ページ基本設定
 # =========================================================
 st.set_page_config(
-    page_title="コスメチェック",
+    page_title="digitaldresser",
+    page_icon="icon.png",
     layout="centered",
     initial_sidebar_state="collapsed"
 )
@@ -108,6 +109,27 @@ def render_yumekawa_header(badge_text: str, title_html: str, subtitle_text: str,
         f'</div>'
     )
     st.markdown(header_html, unsafe_allow_html=True)
+    
+    icon_b64 = get_base64_image("icon.png")
+if icon_b64:
+    components.html(f"""
+    <script>
+    (function() {{
+        const head = window.parent.document.head;
+        const iconData = "data:image/png;base64,{icon_b64}";
+        ["apple-touch-icon", "icon", "shortcut icon"].forEach(rel => {{
+            let link = head.querySelector(`link[rel="${{rel}}"]`);
+            if (!link) {{
+                link = window.parent.document.createElement("link");
+                link.rel = rel;
+                head.appendChild(link);
+            }}
+            link.href = iconData;
+        }});
+        window.parent.document.title = "digitaldresser";
+    }})();
+    </script>
+    """, height=0, width=0)
 
 # =========================================================
 # 🎨 ゆめかわCSSカスタマイズ（立体ボタン沈み込み＆全テキスト装飾）

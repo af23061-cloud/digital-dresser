@@ -109,8 +109,8 @@ def render_yumekawa_header(badge_text: str, title_html: str, subtitle_text: str,
         f'</div>'
     )
     st.markdown(header_html, unsafe_allow_html=True)
-    
-    icon_b64 = get_base64_image("icon.png")
+
+icon_b64 = get_base64_image("icon.png")
 if icon_b64:
     components.html(f"""
     <script>
